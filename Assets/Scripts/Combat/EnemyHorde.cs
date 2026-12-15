@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using AuraSurvivors.Audio;
+using AuraSurvivors.Game;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
@@ -218,6 +219,7 @@ namespace AuraSurvivors.Combat
             if (distance > contact)
             {
                 walking = enemy.Type.speed;
+                if (WaterZone.DepthAt(enemy.Position) > 0.1f) walking *= WaterZone.Drag; // o lago também atrasa a horda
                 position += direction * Mathf.Min(walking * deltaTime, distance - contact);
             }
             position += Separation(enemy) * Mathf.Min(1f, deltaTime * 8f);

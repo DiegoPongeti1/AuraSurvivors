@@ -23,7 +23,11 @@ namespace AuraSurvivors.Game
         [SerializeField] private TransformationAssets transformationAssets;
         [SerializeField] private CombatAssets combatAssets;
 
-        private InputAction _pause;
+        private InputAction _pause, _back;
+        private Button _settingsButton;
+        private MapRegions _regions;
+        private Text _place, _banner;
+        private float _bannerAge = 10f;
         private GameObject _pausePanel;
 
         public PlayerController Player { get; private set; }
@@ -35,6 +39,10 @@ namespace AuraSurvivors.Game
         public FollowCamera Camera => followCamera;
         public Button ResumeButton { get; private set; }
         public Button MenuButtonInPause { get; private set; }
+        public Button SettingsButtonInPause => _settingsButton;
+        public SettingsScreen Settings { get; private set; }
+        /// <summary>Lugar do mapa em que o jogador está; vazio em campo aberto.</summary>
+        public string Region { get; private set; } = "";
         public bool Paused => _pausePanel != null && _pausePanel.activeSelf;
 
         public void Configure(Vector3 spawn, FollowCamera follow, TransformationAssets transformation, CombatAssets combat)
@@ -49,7 +57,7 @@ namespace AuraSurvivors.Game
         private void Start()
         {
             Time.timeScale = 1f;
-            QualitySettings.vSyncCount = 1;
+            GameSettings.Apply();
             SpawnPlayer();
             UiFactory.EnsureEventSystem();
             BuildHud();
@@ -58,9 +66,13 @@ namespace AuraSurvivors.Game
             _pause.AddBinding("<Gamepad>/start");
             _pause.performed += _ =>
             {
-                if (!CombatHud.ChoosingUpgrade && !CombatHud.GameOver && !Combat.Hero.Dead) SetPaused(!Paused);
+                if (Settings.IsOpen) Settings.Close();
+                else if (!CombatHud.ChoosingUpgrade && !CombatHud.GameOver && !Combat.Hero.Dead) SetPaused(!Paused);
             };
             _pause.Enable();
+            _back = new InputAction("Voltar", InputActionType.Button, "<Gamepad>/buttonEast");
+            _back.performed += _ => Settings.Close();
+            _back.Enable();
 
             GameAudio.Music("musica_batalha");
             GameAudio.Ambience("ambiente");
@@ -69,6 +81,7 @@ namespace AuraSurvivors.Game
         private void OnDestroy()
         {
             _pause?.Dispose();
+            _back?.Dispose();
             Time.timeScale = 1f;
         }
 
@@ -110,6 +123,25 @@ namespace AuraSurvivors.Game
             Transformation.Changed += () => Eruption.SetActive(Transformation.Form == Transformation.LastForm);
         }
 
+        private void Update()
+        {
+            if (_regions == null || Player == null) return;
+            string here = _regions.At(Player.transform.position) ?? "";
+            if (here != Region)
+            {
+                Region = here;
+                _place.text = here.Length > 0 ? "VALE DA BRASA  •  " + here : "VALE DA BRASA  •  sobreviva o máximo que puder";
+                if (here.Length > 0)
+                {
+                    _banner.text = here;
+                    _bannerAge = 0f;
+                }
+            }
+            _bannerAge += Time.deltaTime;
+            float alpha = Mathf.Clamp01(_bannerAge * 3f) * Mathf.Clamp01(3.2f - _bannerAge);
+            _banner.color = new Color(1f, 0.93f, 0.8f, alpha);
+        }
+
         private IEnumerator Die()
         {
             Combat.Horde.SpawningEnabled = false;
@@ -148,6 +180,14 @@ namespace AuraSurvivors.Game
             name.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2f, -3f);
             var place = UiFactory.Label("Local", root, "VALE DA BRASA  •  sobreviva o máximo que puder", 20,
                 Character.auraColor, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _place = place;
+            var high = new Vector2(0.5f, 1f);
+            _banner = UiFactory.Label("Lugar", root, "", 40, Color.white, TextAnchor.MiddleCenter,
+                FontStyle.BoldAndItalic);
+            _banner.rectTransform.Place(high, high, new Vector2(0f, -100f), new Vector2(900f, 56f));
+            _banner.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2f, -3f);
+            _banner.color = Color.clear;
+            _regions = FindFirstObjectByType<MapRegions>();
             place.rectTransform.Place(topLeft, topLeft, new Vector2(42f, -86f), new Vector2(900f, 30f));
             place.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1f, -2f);
             var form = UiFactory.Label("Forma", root, "", 22, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -172,6 +212,7 @@ namespace AuraSurvivors.Game
             var veil = UiFactory.Image("Pausa", root, null, new Color(0.01f, 0.01f, 0.04f, 0.72f), true);
             veil.rectTransform.Stretch();
             _pausePanel = veil.gameObject;
+            var pauseGroup = _pausePanel.AddComponent<CanvasGroup>();
             var middle = new Vector2(0.5f, 0.5f);
             UiFactory.Label("Titulo", veil.transform, "PAUSA", 72, Color.white, TextAnchor.MiddleCenter,
                     FontStyle.BoldAndItalic)
@@ -190,9 +231,24 @@ namespace AuraSurvivors.Game
                 GameAudio.Enabled = !GameAudio.Enabled;
                 sound.GetComponentInChildren<Text>().text = SoundLabel();
             });
-            MenuButtonInPause = Option("VOLTAR AO MENU", -118f);
+            _settingsButton = Option("CONFIGURAÇÕES", -118f);
+            MenuButtonInPause = Option("VOLTAR AO MENU", -202f);
             MenuButtonInPause.onClick.AddListener(() => Leave(MenuScene));
-            foreach (Button button in new[] { ResumeButton, sound, MenuButtonInPause })
+
+            Settings = UiFactory.Rect("Configuracoes", root).Stretch().gameObject.AddComponent<SettingsScreen>();
+            Settings.Build(Character.auraColor, null, () =>
+            {
+                pauseGroup.alpha = 1f;
+                sound.GetComponentInChildren<Text>().text = SoundLabel();
+                if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(_settingsButton.gameObject);
+            });
+            _settingsButton.onClick.AddListener(() =>
+            {
+                pauseGroup.alpha = 0f;
+                Settings.Open();
+            });
+
+            foreach (Button button in new[] { ResumeButton, sound, _settingsButton, MenuButtonInPause })
                 button.GetComponent<MenuButton>().Accent = Character.auraColor;
             _pausePanel.SetActive(false);
         }

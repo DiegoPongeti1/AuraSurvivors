@@ -23,6 +23,7 @@ namespace AuraSurvivors.UI
     {
         private const int PlayIndex = 0;
         private const int SelectionIndex = 1;
+        private const int SettingsIndex = 5;
 
         private static bool _started;
 
@@ -79,7 +80,12 @@ namespace AuraSurvivors.UI
             Log($"tela {Screen.width}x{Screen.height}, {1f / Time.smoothDeltaTime:0} fps no menu");
             yield return Capture("menu.png");
             Check(GameAudio.MusicPlaying == "musica_menu", "a música do menu toca");
-            AudioListener.volume = 0f; // o teste roda em silêncio
+            GameAudio.Muted = true; // o teste roda em silêncio
+
+            // O teste mexe nas configurações; guarda as do jogador para devolver depois.
+            string playerSettings = PlayerPrefs.GetString(GameSettings.Key, "");
+            bool playerSound = GameAudio.Enabled;
+            GameSettings.Reset();
 
             // Mouse e teclado de verdade são ignorados para não atrapalhar o teste.
             foreach (InputDevice real in InputSystem.devices.Where(d => d is Mouse || d is Keyboard).ToArray())
@@ -89,7 +95,7 @@ namespace AuraSurvivors.UI
 
             for (int i = 0; i < menu.Buttons.Count - 1; i++)
             {
-                if (i == PlayIndex || i == SelectionIndex) continue;
+                if (i == PlayIndex || i == SelectionIndex || i == SettingsIndex) continue;
                 Button button = menu.Buttons[i];
                 yield return Click(button);
                 Check(menu.PanelOpen, "clique abre " + button.name);
@@ -99,11 +105,15 @@ namespace AuraSurvivors.UI
 
             // O teste troca o personagem escolhido; guarda a escolha do jogador para devolver depois.
             string playerChoice = PlayerPrefs.GetString(CharacterSelectScreen.SaveKey, "");
+            yield return TestSettings(menu);
             yield return TestSelection(menu);
             yield return TestMap(menu);
 
             menu = FindFirstObjectByType<MainMenu>();
             PlayerPrefs.SetString(CharacterSelectScreen.SaveKey, playerChoice);
+            if (playerSettings.Length > 0) PlayerPrefs.SetString(GameSettings.Key, playerSettings);
+            else PlayerPrefs.DeleteKey(GameSettings.Key);
+            GameAudio.Enabled = playerSound;
             PlayerPrefs.Save();
             Log($"resultado: {_failures} falha(s), {_errors} erro(s)");
             Log("clicando em SAIR");
@@ -228,10 +238,10 @@ namespace AuraSurvivors.UI
             Check(worst < 20f, $"a câmera acompanha a curva correndo (atraso máximo {worst:0} graus)");
 
             // Vistas para os outros lados, incluindo de costas para a borda
-            yield return Place(player, new Vector3(0f, 0f, 52f), 180f);
+            yield return Place(player, new Vector3(0f, 0f, 98f), 180f);
             yield return new WaitForSecondsRealtime(0.6f);
             yield return Capture("mapa_virado_sul.png");
-            yield return Place(player, new Vector3(52f, 0f, 0f), 270f);
+            yield return Place(player, new Vector3(98f, 0f, 0f), 270f);
             yield return new WaitForSecondsRealtime(0.6f);
             yield return Capture("mapa_virado_oeste.png");
 
@@ -270,12 +280,14 @@ namespace AuraSurvivors.UI
             yield return Capture("mapa_pedregulho.png");
 
             // Limite da arena
-            yield return Place(player, new Vector3(0f, 0f, -50f), 180f);
+            float bearing = ClearBearing();
+            yield return Place(player, Quaternion.Euler(0f, bearing, 0f) * Vector3.forward * 97f, bearing);
             yield return Hold(Key.W, 2.0f, () => { });
             float reached = Flat(body.position);
-            Check(reached < 56f && reached > 50f, $"o limite da arena segura (raio {reached:0.0} m)");
+            Check(reached < 106f && reached > 102f, $"o limite da arena segura (raio {reached:0.0} m)");
             Check(body.position.y > -5f, "não atravessa o chão");
 
+            yield return TestRegions(session, player, run);
             yield return TestTransformation(session, player);
 
             // Visão tática
@@ -292,9 +304,118 @@ namespace AuraSurvivors.UI
             yield return Tap(Key.Escape);
             Check(session.Paused && Time.timeScale == 0f, "Esc pausa o jogo");
             yield return Capture("mapa_pausa.png");
+            yield return Click(session.SettingsButtonInPause);
+            Check(session.Settings.IsOpen && session.Paused, "a pausa abre as configurações");
+            yield return Capture("pausa_config.png");
+            yield return Tap(Key.Escape);
+            Check(!session.Settings.IsOpen && session.Paused, "Esc fecha as configurações sem sair da pausa");
             yield return Click(session.MenuButtonInPause);
             yield return new WaitForSecondsRealtime(1f);
             Check(SceneManager.GetActiveScene().name == GameSession.MenuScene && Time.timeScale == 1f, "volta ao menu");
+        }
+
+        private IEnumerator TestSettings(MainMenu menu)
+        {
+            yield return Click(menu.Buttons[SettingsIndex]);
+            SettingsScreen screen = menu.Settings;
+            Check(menu.SettingsOpen, "abre as configurações");
+            GameSettings.Data now() => GameSettings.Current;
+            Selectable Row(string label) => screen.Rows.First(r => r.name == label || r.transform.parent.name == label);
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Capture("config_video.png");
+
+            yield return Click(Row("Vegetação"));
+            Check(now().vegetation == 0, "clicar na linha troca a opção (vegetação)");
+            EventSystem.current.SetSelectedGameObject(Row("Sombras").gameObject);
+            yield return Tap(Key.LeftArrow);
+            Check(now().shadows == 1, "as setas trocam a opção (sombras)");
+            yield return Tap(Key.DownArrow);
+            Check(EventSystem.current.currentSelectedGameObject == Row("Suavização de bordas").gameObject,
+                "seta para baixo vai para a próxima linha");
+            yield return Click(Row("Mostrar FPS"));
+            Check(now().showFps, "liga o contador de FPS");
+
+            yield return Click(screen.Tabs[1]);
+            Check(screen.PageIndex == 1, "abre a aba de áudio");
+            float music = GameAudio.MusicVolume;
+            EventSystem.current.SetSelectedGameObject(Row("Música").gameObject);
+            yield return Tap(Key.LeftArrow);
+            yield return Tap(Key.LeftArrow);
+            Check(Mathf.Abs(now().music - 0.9f) < 0.01f && GameAudio.MusicVolume < music,
+                $"a barra baixa o volume da música ({now().music * 100f:0}%)");
+            yield return Capture("config_audio.png");
+            Check(PlayerPrefs.GetString(GameSettings.Key).Contains("\"showFps\":true"), "as opções ficam salvas");
+
+            yield return Click(screen.Tabs[2]);
+            yield return Capture("config_controles.png");
+            yield return Click(screen.ResetButton);
+            Check(now().music > 0.99f && now().vegetation == 2 && now().shadows == 2 && !now().showFps,
+                "RESTAURAR PADRÃO volta tudo ao normal");
+            yield return Click(screen.BackButton);
+            Check(!menu.SettingsOpen, "VOLTAR fecha as configurações");
+
+            yield return Click(menu.Buttons[SettingsIndex]);
+            yield return Tap(Key.Escape);
+            Check(!menu.SettingsOpen, "Esc fecha as configurações");
+        }
+
+        /// <summary>Visita cada lugar do mapa, atravessa o lago e confere a opção de vegetação.</summary>
+        private IEnumerator TestRegions(GameSession session, PlayerController player, float run)
+        {
+            MapRegions map = FindFirstObjectByType<MapRegions>();
+            Check(map != null && map.All.Length == 8, "o mapa tem 8 lugares com nome");
+            int index = 0;
+            foreach (MapRegions.Region region in map.All)
+            {
+                var center = new Vector3(region.center.x, 0f, region.center.y);
+                Vector3 way = center.sqrMagnitude > 1f ? center.normalized : Vector3.forward;
+                Vector3 spot = center.sqrMagnitude > 1f ? center - way * (region.radius * 0.85f) : Vector3.zero;
+                yield return Place(player, spot, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg);
+                yield return new WaitForSecondsRealtime(0.8f);
+                Check(session.Region == region.name, "o HUD anuncia " + region.name);
+                Log($"      {1f / Time.smoothDeltaTime:0} fps em {region.name}");
+                yield return Capture($"lugar{++index}.png");
+            }
+
+            WaterZone lake = FindFirstObjectByType<WaterZone>();
+            yield return Place(player, lake.Center + new Vector3(-3f, 0f, 0f), 90f);
+            Check(player.Wading, "o personagem entra na água");
+            int splashes = lake.Splashes;
+            Vector3 start = player.transform.position;
+            yield return Hold(Key.W, 1.0f, () => { });
+            float waded = Flat(player.transform.position - start);
+            Check(waded > 2f && waded < run * 0.85f, $"na água anda mais devagar ({waded:0.0} m contra {run:0.0} m)");
+            Check(lake.Splashes > splashes, "a água respinga");
+            yield return Capture("lago.png");
+
+            VegetationField field = FindFirstObjectByType<VegetationField>();
+            int full = field.Shown;
+            Check(full == field.Total && full > 5000, $"a vegetação carrega inteira ({full} peças)");
+            GameSettings.Current.vegetation = 0;
+            GameSettings.Commit();
+            yield return null;
+            Check(field.Shown < full * 0.8f, $"a opção de pouca vegetação reduz as plantas ({field.Shown})");
+            GameSettings.Current.vegetation = 2;
+            GameSettings.Commit();
+        }
+
+        /// <summary>Uma direção sem nada encostado na borda, para medir o limite da arena.</summary>
+        private static float ClearBearing()
+        {
+            for (float bearing = 180f; bearing < 540f; bearing += 3f)
+            {
+                Vector3 way = Quaternion.Euler(0f, bearing, 0f) * Vector3.forward;
+                bool clear = true;
+                for (float r = 92f; r <= 106f && clear; r += 1f)
+                {
+                    Vector3 point = way * r;
+                    point.y = 60f;
+                    foreach (RaycastHit hit in Physics.SphereCastAll(point, 0.8f, Vector3.down, 120f, 1 << 0))
+                        if (hit.collider.name != "Terreno") clear = false;
+                }
+                if (clear) return bearing;
+            }
+            return 180f;
         }
 
         private IEnumerator TestTransformation(GameSession session, PlayerController player)
@@ -535,7 +656,7 @@ namespace AuraSurvivors.UI
         private static Transform Find(Transform root, string name) =>
             root.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == name);
 
-        private IEnumerator Click(Button button)
+        private IEnumerator Click(Selectable button)
         {
             var rect = (RectTransform)button.transform;
             Vector2 point = rect.TransformPoint(rect.rect.center);

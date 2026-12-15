@@ -32,6 +32,7 @@ namespace AuraSurvivors.Game
         public float RunSpeed => runSpeed;
         public string State => _state;
         public bool Busy => _busy > 0f;
+        public bool Wading => WaterZone.DepthAt(transform.position) > 0.1f;
         /// <summary>Multiplicador de velocidade das melhorias.</summary>
         public float SpeedScale { get; set; } = 1f;
 
@@ -133,12 +134,17 @@ namespace AuraSurvivors.Game
                 _busy -= deltaTime;
                 turn = drive = 0f;
             }
-            transform.Rotate(0f, turn * turnSpeed * deltaTime, 0f);
+            transform.Rotate(0f, turn * turnSpeed * GameSettings.Current.turn * deltaTime, 0f);
             // De ré é sempre mais devagar.
             float speed = (_walk.IsPressed() || drive < 0f ? walkSpeed : runSpeed) * SpeedScale;
+            if (Wading) speed *= WaterZone.Drag;
             _planar = Vector3.MoveTowards(_planar, transform.forward * (drive * speed), acceleration * deltaTime);
 
-            if (_controller.isGrounded && _airTime > 0.3f) GameAudio.Character(_id, "queda", 0.75f);
+            if (_controller.isGrounded && _airTime > 0.3f)
+            {
+                GameAudio.Character(_id, "queda", 0.75f);
+                if (WaterZone.DepthAt(transform.position, out WaterZone pool) > 0.1f) pool.Splash(transform.position, 40);
+            }
             _airTime = _controller.isGrounded ? 0f : _airTime + deltaTime;
 
             if (_controller.isGrounded)
@@ -195,7 +201,8 @@ namespace AuraSurvivors.Game
             float length = running ? 1.9f : 1.15f;
             if (_stride < length) return;
             _stride -= length;
-            GameAudio.Character(_id, "passo", running ? 0.55f : 0.35f);
+            if (WaterZone.DepthAt(transform.position, out WaterZone water) > 0.1f) water.Splash(transform.position);
+            else GameAudio.Character(_id, "passo", running ? 0.55f : 0.35f);
         }
 
         // Pedras soltas são empurradas; o resto do cenário é sólido.

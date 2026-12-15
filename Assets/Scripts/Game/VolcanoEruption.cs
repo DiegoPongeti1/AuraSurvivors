@@ -53,6 +53,7 @@ namespace AuraSurvivors.Game
         private Color _sunColor, _ambient, _fog;
         private float _sunIntensity;
         private float _nextBomb;
+        private ParticleSystem.MinMaxCurve _spraySpeed, _spraySize;
 
         /// <summary>De 0 (vale calmo) a 1 (erupção completa).</summary>
         public float Amount { get; private set; }
@@ -85,6 +86,8 @@ namespace AuraSurvivors.Game
             _glow = Sphere(transform, "ClaraoDaCratera", assets.orbHalo, new Color(1f, 0.33f, 0.04f, 1f));
             _glow.position = crater;
             _glow.gameObject.SetActive(false);
+            _spraySpeed = spray.main.startSpeed;
+            _spraySize = spray.main.startSize;
             SetLimit(spray, 900);
             SetLimit(plume, 300);
             SetLimit(embers, 1500);
@@ -140,8 +143,9 @@ namespace AuraSurvivors.Game
                 Apply();
             }
             Cool(deltaTime);
+            embers.transform.position = new Vector3(_player.position.x, _player.position.y + 1f, _player.position.z);
             if (Amount > 0f)
-                _glow.localScale = Vector3.one * (Amount * (46f + 6f * Mathf.Sin(Time.time * 7f)));
+                _glow.localScale = Vector3.one * (Amount * (68f + 9f * Mathf.Sin(Time.time * 7f)));
 
             if (Active && (_nextBomb -= deltaTime) <= 0f)
             {
@@ -164,14 +168,17 @@ namespace AuraSurvivors.Game
             var emission = spray.emission;
             emission.rateOverTime = Mathf.Lerp(26f, 190f, Amount);
             var main = spray.main;
-            main.startSpeed = new ParticleSystem.MinMaxCurve(Mathf.Lerp(10f, 20f, Amount), Mathf.Lerp(19f, 42f, Amount));
-            main.startSize = new ParticleSystem.MinMaxCurve(Mathf.Lerp(0.9f, 2f, Amount), Mathf.Lerp(2.4f, 5f, Amount));
+            main.startSpeed = Grown(_spraySpeed, Mathf.Lerp(1f, 2.1f, Amount));
+            main.startSize = Grown(_spraySize, Mathf.Lerp(1f, 2.15f, Amount));
 
             var smoke = plume.emission;
             smoke.rateOverTime = Mathf.Lerp(5f, 13f, Amount);
             var sparks = embers.emission;
             sparks.rateOverTime = Mathf.Lerp(45f, 210f, Amount);
         }
+
+        private static ParticleSystem.MinMaxCurve Grown(ParticleSystem.MinMaxCurve curve, float factor) =>
+            new ParticleSystem.MinMaxCurve(curve.constantMin * factor, curve.constantMax * factor);
 
         // ------------------------------------------------------------ bombas de lava
 
@@ -234,8 +241,8 @@ namespace AuraSurvivors.Game
                 : to + new Vector3(Random.Range(-7f, 7f), Random.Range(24f, 34f), Random.Range(6f, 18f));
             bomb.To = to;
             bomb.Age = 0f;
-            bomb.Duration = fromCrater ? 3.2f : 1.4f;
-            bomb.Height = fromCrater ? 45f : 2f;
+            bomb.Duration = fromCrater ? 4.2f : 1.4f;
+            bomb.Height = fromCrater ? 70f : 2f;
             bomb.Size = Random.Range(0.7f, 1.5f);
 
             bomb.Go.transform.position = bomb.From;
@@ -349,7 +356,9 @@ namespace AuraSurvivors.Game
             Impacts++;
             Vector3 point = bomb.To;
             float radius = bomb.Size * 2.1f;
-            Spill(point, radius * 1.3f, Random.Range(6f, 10f));
+            // No lago a bomba some num grande respingo; em terra firme deixa uma poça.
+            if (WaterZone.DepthAt(point, out WaterZone water) > 0.2f) water.Splash(point, 45);
+            else Spill(point, radius * 1.3f, Random.Range(6f, 10f));
             _vfx.Ring(point, radius * 1.7f, new Color(1f, 0.6f, 0.15f));
             _vfx.Sparks(point + Vector3.up * 0.3f, new Color(1f, 0.55f, 0.1f), 18, 8f, 0.35f);
 

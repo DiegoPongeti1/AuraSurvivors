@@ -11,8 +11,8 @@ using UnityEngine.UI;
 namespace AuraSurvivors.UI
 {
     /// <summary>
-    /// Menu principal. As telas internas ainda não existem: cada opção abre um aviso
-    /// "em construção", que será substituído pela tela real em etapas futuras.
+    /// Menu principal. Seleção de personagem e configurações têm tela própria; as outras opções
+    /// ainda abrem um aviso "em construção".
     /// </summary>
     public sealed class MainMenu : MonoBehaviour
     {
@@ -45,12 +45,12 @@ namespace AuraSurvivors.UI
         public bool PanelOpen => _panel != null && _panel.activeSelf;
         public CharacterSelectScreen Selection { get; private set; }
         public bool SelectionOpen => Selection != null && Selection.IsOpen;
+        public SettingsScreen Settings { get; private set; }
+        public bool SettingsOpen => Settings != null && Settings.IsOpen;
 
         private void Awake()
         {
-            QualitySettings.vSyncCount = 1;
-            Application.targetFrameRate = -1;
-
+            GameSettings.Apply();
             Time.timeScale = 1f;
             UiFactory.EnsureEventSystem();
             GameAudio.Music("musica_menu");
@@ -86,7 +86,8 @@ namespace AuraSurvivors.UI
             // Clicar no vazio limpa a seleção; recupera para teclado e gamepad.
             var events = EventSystem.current;
             if (events != null && events.currentSelectedGameObject == null)
-                Select(SelectionOpen ? Selection.SelectedCharacterButton : PanelOpen ? BackButton : _buttons[_openedFrom]);
+                Select(SettingsOpen ? Settings.CurrentTab : SelectionOpen ? Selection.SelectedCharacterButton
+                    : PanelOpen ? BackButton : _buttons[_openedFrom]);
         }
 
         private void Press(int index)
@@ -106,6 +107,12 @@ namespace AuraSurvivors.UI
             if (index == 1)
             {
                 OpenSelection();
+                return;
+            }
+
+            if (index == Options.Length - 2)
+            {
+                OpenSettings();
                 return;
             }
 
@@ -146,9 +153,28 @@ namespace AuraSurvivors.UI
             Select(_buttons[_openedFrom]);
         }
 
+        private void OpenSettings()
+        {
+            _menuGroup.interactable = false;
+            _menuGroup.blocksRaycasts = false;
+            _menuGroup.alpha = 0f;
+            _header.SetActive(false);
+            Settings.Open();
+        }
+
+        private void CloseSettings()
+        {
+            _menuGroup.alpha = 1f;
+            _menuGroup.interactable = true;
+            _menuGroup.blocksRaycasts = true;
+            _header.SetActive(true);
+            Select(_buttons[_openedFrom]);
+        }
+
         private void Back()
         {
-            if (SelectionOpen) CloseSelection();
+            if (SettingsOpen) Settings.Close();
+            else if (SelectionOpen) CloseSelection();
             else ClosePanel();
         }
 
@@ -183,6 +209,9 @@ namespace AuraSurvivors.UI
 
             Selection = UiFactory.Rect("Selecao", root).Stretch().gameObject.AddComponent<CharacterSelectScreen>();
             Selection.Build(_ambience, CloseSelection);
+
+            Settings = UiFactory.Rect("Configuracoes", root).Stretch().gameObject.AddComponent<SettingsScreen>();
+            Settings.Build(new Color(1f, 0.74f, 0.2f), _ambience, CloseSettings);
         }
 
         private void BuildTitle(RectTransform root)
@@ -234,7 +263,7 @@ namespace AuraSurvivors.UI
         private void BuildFooter(RectTransform root)
         {
             var stamp = Resources.Load<TextAsset>("build_info");
-            string version = "Etapas 1 e 2  •  menu, personagens e mapa" + (stamp != null ? "  •  build " + stamp.text.Trim() : "");
+            string version = "Versão em desenvolvimento" + (stamp != null ? "  •  build " + stamp.text.Trim() : "");
 
             var right = new Vector2(1f, 0f);
             var label = UiFactory.Label("Versao", root, version, 20, new Color(1f, 1f, 1f, 0.6f), TextAnchor.LowerRight);

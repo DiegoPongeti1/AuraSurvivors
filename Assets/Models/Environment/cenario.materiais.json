@@ -119,6 +119,134 @@
       "emission": "#c43a05",
       "wind": 0.0,
       "twoSided": false
+    },
+    {
+      "name": "pedra_antiga",
+      "color": "#948a7a",
+      "shade": "#6a5c8a",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "pedra_escura",
+      "color": "#635c57",
+      "shade": "#6a5c8a",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "pedra_musgo",
+      "color": "#667a48",
+      "shade": "#6a5c8a",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "pedra_piso",
+      "color": "#7d7568",
+      "shade": "#6a5c8a",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "runa",
+      "color": "#62f0d6",
+      "shade": "#ffffff",
+      "emission": "#1c9c8a",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "cristal_azul",
+      "color": "#74d4ff",
+      "shade": "#9aa0e0",
+      "emission": "#1a5f86",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "cristal_roxo",
+      "color": "#bd92ff",
+      "shade": "#8c78c8",
+      "emission": "#46208a",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "obsidiana",
+      "color": "#2a2033",
+      "shade": "#54427c",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "chapeu",
+      "color": "#d9542c",
+      "shade": "#8a5a80",
+      "emission": "#2a0800",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "talo",
+      "color": "#d8c9a8",
+      "shade": "#6a5c8a",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "junco",
+      "color": "#9aa84c",
+      "shade": "#68789a",
+      "emission": "#000000",
+      "wind": 0.16,
+      "twoSided": true
+    },
+    {
+      "name": "junco_ponta",
+      "color": "#6e4427",
+      "shade": "#6a5c8a",
+      "emission": "#000000",
+      "wind": 0.16,
+      "twoSided": false
+    },
+    {
+      "name": "nenufar",
+      "color": "#3f9050",
+      "shade": "#5a729a",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": true
+    },
+    {
+      "name": "petala",
+      "color": "#f2a6c8",
+      "shade": "#9a7ab0",
+      "emission": "#2a0a18",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "folha_ouro",
+      "color": "#dba02e",
+      "shade": "#8a5a70",
+      "emission": "#000000",
+      "wind": 0.16,
+      "twoSided": true
+    },
+    {
+      "name": "folha_cobre",
+      "color": "#bb5a2b",
+      "shade": "#7a4a70",
+      "emission": "#000000",
+      "wind": 0.16,
+      "twoSided": true
     }
   ]
 }

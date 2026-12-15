@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AuraSurvivors.Game;
 using UnityEngine;
 
 namespace AuraSurvivors.Audio
@@ -21,6 +22,8 @@ namespace AuraSurvivors.Audio
         private AudioSource[] _voices;
         private AudioSource _music, _ambience, _voice, _aura;
         private int _voicePriority;
+        private float _ambienceLevel = 0.22f, _auraLevel;
+        private static bool _muted;
         private readonly Dictionary<string, int> _variants = new Dictionary<string, int>();
         private int _next;
 
@@ -44,22 +47,47 @@ namespace AuraSurvivors.Audio
             set
             {
                 PlayerPrefs.SetInt(PrefKey, value ? 1 : 0);
-                AudioListener.volume = value ? 1f : 0f;
+                ApplyListener();
             }
+        }
+
+        /// <summary>Silencia tudo sem mexer nas escolhas do jogador (usado pelo teste).</summary>
+        public static bool Muted
+        {
+            get => _muted;
+            set
+            {
+                _muted = value;
+                ApplyListener();
+            }
+        }
+
+        private static GameSettings.Data Mix => GameSettings.Current;
+        public static float MusicVolume => Instance._music.volume;
+
+        private static void ApplyListener() => AudioListener.volume = _muted || !Enabled ? 0f : Mix.master;
+
+        private void ApplyVolumes()
+        {
+            ApplyListener();
+            _music.volume = 0.32f * Mix.music;
+            _ambience.volume = _ambienceLevel * Mix.effects;
+            _aura.volume = _auraLevel * Mix.effects;
         }
 
         private void Awake()
         {
-            AudioListener.volume = Enabled ? 1f : 0f;
             _voices = new AudioSource[Voices];
             for (int i = 0; i < Voices; i++) _voices[i] = Source(false);
             _music = Source(true);
-            _music.volume = 0.32f;
             _ambience = Source(true);
-            _ambience.volume = 0.22f;
             _voice = Source(false);
             _aura = Source(true);
+            ApplyVolumes();
+            GameSettings.Changed += ApplyVolumes;
         }
+
+        private void OnDestroy() => GameSettings.Changed -= ApplyVolumes;
 
         private AudioSource Source(bool loop)
         {
@@ -95,7 +123,7 @@ namespace AuraSurvivors.Audio
             AudioSource voice = audio._voices[audio._next];
             audio._next = (audio._next + 1) % Voices;
             voice.clip = clip;
-            voice.volume = volume;
+            voice.volume = volume * Mix.effects;
             voice.pitch = 1f + Random.Range(-jitter, jitter);
             voice.Play();
         }
@@ -145,7 +173,7 @@ namespace AuraSurvivors.Audio
             audio._lastPlayed[key] = now;
             audio._count[key] = Count(key) + 1;
             source.clip = clip;
-            source.volume = Spoken.ContainsKey(action) ? volume * SpeechVolume : volume;
+            source.volume = Spoken.ContainsKey(action) ? volume * SpeechVolume * Mix.voices : volume * Mix.effects;
             source.Play();
         }
 
@@ -166,7 +194,8 @@ namespace AuraSurvivors.Audio
                 return;
             }
             AudioClip clip = Instance.Clip(id + "_aura1");
-            source.volume = 0.1f + 0.06f * form;
+            Instance._auraLevel = 0.1f + 0.06f * form;
+            source.volume = Instance._auraLevel * Mix.effects;
             source.pitch = 0.86f + 0.09f * form;
             if (clip == null || (source.isPlaying && source.clip == clip)) return;
             source.clip = clip;
@@ -184,7 +213,8 @@ namespace AuraSurvivors.Audio
 
         public static void Ambience(string name, float volume = 0.22f)
         {
-            Instance._ambience.volume = volume;
+            Instance._ambienceLevel = volume;
+            Instance._ambience.volume = volume * Mix.effects;
             Loop(Instance._ambience, name);
         }
 

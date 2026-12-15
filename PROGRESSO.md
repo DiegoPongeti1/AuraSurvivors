@@ -15,7 +15,12 @@
 ### Mapa: Vale da Brasa
 
 - Cenário gerado por `Tools/blender/criar_cenario.py` e montado por `MapBuilder.cs`.
-- Arena de 55 m de raio com vegetação, vulcão ao fundo, sombras, névoa e vento.
+- Arena de 105 m de raio (era 55) com vegetação, vulcão ao fundo, sombras, névoa e vento.
+- Oito lugares com nome, ligados por trilhas e anunciados na tela: Círculo das Runas, Ruínas do
+  Templo, Lago Sereno, Bosque Dourado, Campo de Cristais, Cabeça do Guardião, Terra Queimada e
+  Árvore Anciã.
+- Lago raso: jogador e inimigos andam mais devagar dentro dele, com respingos e som próprio.
+- A vegetação é unida em malhas quando o mapa carrega (antes era um arquivo de 22 MB).
 - Física: gravidade, pulo, encostas, troncos e rochas sólidos, pedregulhos empurráveis.
 - Câmera atrás do personagem, girando junto; abre um "furo" nas copas que ficarem na frente.
 
@@ -45,23 +50,32 @@
   Vargo, tocadas abaixo dos efeitos.
 - Botão de ligar e desligar o som na pausa.
 
+### Configurações (menu principal e pausa)
+
+- Vídeo: janela ou tela cheia, resolução, V-Sync, limite de FPS, sombras, suavização de
+  bordas, quantidade de vegetação e contador de FPS.
+- Áudio: ligar o som e volumes geral, da música, dos efeitos/ambiente e das vozes.
+- Controles: sensibilidade ao virar, tremor da câmera e lista das teclas (sem troca de teclas).
+- Vale na hora, fica salvo no computador e tem "Restaurar padrão".
+
 ## Testado
 
 Teste automático no executável (1600x900, janela ampliada durante parte dos testes):
-116 verificações, 0 falhas, 0 erros, 144 fps (limite do V-Sync) inclusive com cerca de 140
-inimigos na tela.
+141 verificações, 0 falhas, 0 erros. 144 fps (limite do V-Sync) no menu e nos oito lugares do
+mapa; entre 124 e 141 fps com 138 a 159 inimigos na tela.
 
 Ainda não testado: uma partida longa jogada de verdade (o equilíbrio é um primeiro palpite),
-gamepad, navegação do menu por teclado, andar com Shift, roda do mouse e o som ouvido por
-uma pessoa (o teste só confere que toca).
+gamepad, navegação do menu principal por teclado, andar com Shift, roda do mouse, trocar para
+tela cheia ou outra resolução, 1440p e o som ouvido por uma pessoa (o teste só confere que
+toca e que os volumes mudam).
 
 ## Ainda não existe
 
 - Chefes, inimigos de elite e mais mapas.
 - Maestria permanente, desbloqueios e salvamento de progresso.
 - Aparência própria de cada transformação e animação de pulo.
-- Telas de melhorias permanentes, desbloqueados, coleção e configurações ("em construção").
-- Controle de volume.
+- Telas de melhorias permanentes, desbloqueados e coleção ("em construção").
+- Troca das teclas de controle.
 
 ## Próximos passos
 
@@ -69,7 +83,7 @@ uma pessoa (o teste só confere que toca).
 2. Etapa 4: aparência de cada transformação.
 3. Etapa 5: maestria, desbloqueios e salvamento.
 4. Etapa 6: chefes, mais personagens, habilidades e mapas.
-5. Etapa 7: menus completos, efeitos, volume e otimização.
+5. Etapa 7: menus restantes, efeitos e otimização.
 
 ## Teste automático do executável
 

@@ -9,11 +9,14 @@ namespace AuraSurvivors.Combat
     /// </summary>
     public sealed class ArenaGround
     {
-        public const float Radius = 54f;
-        private const int Half = 62;
+        public const float Radius = 104f;
+        private const int Half = 112;
+        private const float Cell = 4f;
+        private const float Reach = 2.5f; // maior raio de corpo que consulta os obstáculos
 
         private readonly float[,] _height = new float[Half * 2 + 1, Half * 2 + 1];
-        private readonly List<Vector3> _obstacles = new List<Vector3>(); // x, z, raio
+        // Obstáculos (x, z, raio) separados por célula: cada corpo só confere os vizinhos.
+        private readonly Dictionary<int, List<Vector3>> _cells = new Dictionary<int, List<Vector3>>();
         private readonly List<Rigidbody> _boulders = new List<Rigidbody>();
 
         public ArenaGround()
@@ -35,10 +38,20 @@ namespace AuraSurvivors.Combat
             _boulders.AddRange(Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None));
         }
 
+        private static int Key(int x, int z) => x * 4096 + z;
+
         private void Add(Vector3 position, float radius)
         {
-            if (new Vector2(position.x, position.z).magnitude < Radius + 3f)
-                _obstacles.Add(new Vector3(position.x, position.z, radius));
+            if (new Vector2(position.x, position.z).magnitude >= Radius + 3f) return;
+            var obstacle = new Vector3(position.x, position.z, radius);
+            float span = radius + Reach;
+            for (int x = Mathf.FloorToInt((position.x - span) / Cell); x <= Mathf.FloorToInt((position.x + span) / Cell); x++)
+                for (int z = Mathf.FloorToInt((position.z - span) / Cell); z <= Mathf.FloorToInt((position.z + span) / Cell); z++)
+                {
+                    int key = Key(x, z);
+                    if (!_cells.TryGetValue(key, out List<Vector3> list)) _cells[key] = list = new List<Vector3>();
+                    list.Add(obstacle);
+                }
         }
 
         public float Height(float x, float z)
@@ -54,8 +67,10 @@ namespace AuraSurvivors.Combat
         /// <summary>Tira um corpo de raio dado de dentro dos obstáculos e da borda.</summary>
         public Vector3 Resolve(Vector3 position, float radius)
         {
-            foreach (Vector3 obstacle in _obstacles)
-                PushOut(ref position, obstacle.x, obstacle.y, obstacle.z + radius);
+            if (_cells.TryGetValue(Key(Mathf.FloorToInt(position.x / Cell), Mathf.FloorToInt(position.z / Cell)),
+                    out List<Vector3> nearby))
+                foreach (Vector3 obstacle in nearby)
+                    PushOut(ref position, obstacle.x, obstacle.y, obstacle.z + radius);
             foreach (Rigidbody boulder in _boulders)
                 if (boulder != null)
                     PushOut(ref position, boulder.position.x, boulder.position.z, 0.5f + radius);

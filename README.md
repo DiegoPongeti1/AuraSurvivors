@@ -35,6 +35,8 @@ experiência, e a cada nível você escolhe uma de três melhorias.
 ## Controles
 
 **Menu:** mouse, setas ou gamepad para navegar. `Enter` confirma e `Esc` volta.
+Em **Configurações** (também na pausa) dá para ajustar vídeo, volumes, sensibilidade e tremor
+da câmera.
 
 **No mapa:**
 
@@ -48,4 +50,4 @@ experiência, e a cada nível você escolhe uma de três melhorias.
 | Alternar visão panorâmica/tática | `V` | `Y` |
 | Zoom | roda do mouse | |
 | Escolher melhoria | `1` `2` `3` ou clique | navegar e `A` |
-| Pausar (e ligar/desligar o som) | `Esc` | `Start` |
+| Pausar (som e configurações) | `Esc` | `Start` |

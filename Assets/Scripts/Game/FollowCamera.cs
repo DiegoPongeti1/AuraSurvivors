@@ -112,7 +112,7 @@ namespace AuraSurvivors.Game
 
             if (_shake > 0f)
                 position += rotation * new Vector3(Mathf.PerlinNoise(_age * 23f, 0.3f) - 0.5f,
-                    Mathf.PerlinNoise(0.7f, _age * 27f) - 0.5f, 0f) * _shake;
+                    Mathf.PerlinNoise(0.7f, _age * 27f) - 0.5f, 0f) * (_shake * GameSettings.Current.shake);
 
             transform.SetPositionAndRotation(position, rotation);
 

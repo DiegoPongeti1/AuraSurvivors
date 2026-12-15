@@ -183,6 +183,20 @@ def furia():
     salvar("lava_cai", fim_suave(baque + chiado, 80), 0.8)
 
 
+def agua():
+    """Passos e quedas no lago: um chiado curto com algumas bolhas."""
+    for i in range(3):
+        t = tempo(0.34)
+        respingo = passa_alta(passa_baixa(ruido(len(t)), 3600 - i * 500), 450) * queda(t, 13, 0.012)
+        bolhas = np.zeros(len(t))
+        for _ in range(5):
+            u = tempo(sorte.uniform(0.02, 0.05))
+            bolha = seno(np.linspace(sorte.uniform(350, 700), sorte.uniform(800, 1400), len(u)), u) * queda(u, 70)
+            p = int(sorte.uniform(0.02, 0.22) * TAXA)
+            bolhas[p:p + len(u)] += bolha * sorte.uniform(0.3, 0.8)
+        salvar(f"agua{i + 1}", fim_suave(respingo + bolhas * 0.25, 40), 0.55)
+
+
 def nota(midi):
     return 440.0 * 2 ** ((midi - 69) / 12)
 
@@ -266,3 +280,4 @@ combate()
 vale()
 furia()
 musicas()
+agua()
