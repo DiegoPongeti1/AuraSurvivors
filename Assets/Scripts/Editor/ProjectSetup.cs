@@ -20,6 +20,8 @@ namespace AuraSurvivors.EditorTools
         {
             ConfigurePipeline();
             ConfigurePlayer();
+            CharacterBuilder.Build();
+            MapBuilder.Build();
             CreateMenuScene();
             AssetDatabase.SaveAssets();
             Debug.Log("CONFIGURACAO concluida");
@@ -42,6 +44,12 @@ namespace AuraSurvivors.EditorTools
                 pipeline.shadowDistance = 60f;
                 AssetDatabase.CreateAsset(pipeline, PipelinePath);
             }
+
+            var serialized = new SerializedObject(pipeline);
+            serialized.FindProperty("m_SoftShadowsSupported").boolValue = true;
+            serialized.FindProperty("m_ShadowDistance").floatValue = 75f;
+            serialized.FindProperty("m_ShadowCascadeCount").intValue = 2;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
 
             GraphicsSettings.defaultRenderPipeline = pipeline;
             int current = QualitySettings.GetQualityLevel();
@@ -86,7 +94,11 @@ namespace AuraSurvivors.EditorTools
 
             Directory.CreateDirectory("Assets/Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene(ScenePath, true),
+                new EditorBuildSettingsScene(MapBuilder.ScenePath, true)
+            };
         }
     }
 }

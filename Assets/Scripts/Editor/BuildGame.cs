@@ -21,8 +21,9 @@ namespace AuraSurvivors.EditorTools
 
             var options = new BuildPlayerOptions
             {
-                scenes = new[] { ProjectSetup.ScenePath },
-                locationPathName = OutputPath,
+                scenes = new[] { ProjectSetup.ScenePath, MapBuilder.ScenePath },
+                // AURA_SAIDA permite gerar em outra pasta com o jogo aberto.
+                locationPathName = Environment.GetEnvironmentVariable("AURA_SAIDA") ?? OutputPath,
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None
             };

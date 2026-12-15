@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using AuraSurvivors.Audio;
+using AuraSurvivors.Game;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace AuraSurvivors.UI
@@ -35,26 +37,32 @@ namespace AuraSurvivors.UI
         private Text _title;
         private Outline _titleGlow;
         private InputAction _cancel;
+        private GameObject _header;
         private int _openedFrom;
 
         public IReadOnlyList<Button> Buttons => _buttons;
         public Button BackButton { get; private set; }
         public bool PanelOpen => _panel != null && _panel.activeSelf;
+        public CharacterSelectScreen Selection { get; private set; }
+        public bool SelectionOpen => Selection != null && Selection.IsOpen;
 
         private void Awake()
         {
             QualitySettings.vSyncCount = 1;
             Application.targetFrameRate = -1;
 
-            EnsureEventSystem();
+            Time.timeScale = 1f;
+            UiFactory.EnsureEventSystem();
+            GameAudio.Music("musica_menu");
+            GameAudio.Ambience("");
             BuildInterface();
 
             _cancel = new InputAction("Voltar", InputActionType.Button);
             _cancel.AddBinding("<Keyboard>/escape");
             _cancel.AddBinding("<Gamepad>/buttonEast");
-            _cancel.performed += _ => ClosePanel();
+            _cancel.performed += _ => Back();
 
-            if (MenuSelfTest.Requested) gameObject.AddComponent<MenuSelfTest>().Run(this);
+            MenuSelfTest.StartIfRequested(this);
         }
 
         private void Start() => Select(_buttons[0]);
@@ -78,7 +86,7 @@ namespace AuraSurvivors.UI
             // Clicar no vazio limpa a seleção; recupera para teclado e gamepad.
             var events = EventSystem.current;
             if (events != null && events.currentSelectedGameObject == null)
-                Select(PanelOpen ? BackButton : _buttons[_openedFrom]);
+                Select(SelectionOpen ? Selection.SelectedCharacterButton : PanelOpen ? BackButton : _buttons[_openedFrom]);
         }
 
         private void Press(int index)
@@ -90,6 +98,17 @@ namespace AuraSurvivors.UI
             }
 
             _openedFrom = index;
+            if (index == 0)
+            {
+                SceneManager.LoadScene(GameSession.MapScene);
+                return;
+            }
+            if (index == 1)
+            {
+                OpenSelection();
+                return;
+            }
+
             _panelTitle.text = Options[index].label;
             _panelBody.text = Options[index].description + "\n\nEm construção: esta tela chega nas próximas etapas.";
             _panel.SetActive(true);
@@ -107,6 +126,32 @@ namespace AuraSurvivors.UI
             Select(_buttons[_openedFrom]);
         }
 
+        private void OpenSelection()
+        {
+            _menuGroup.interactable = false;
+            _menuGroup.blocksRaycasts = false;
+            Selection.Open();
+            Select(Selection.SelectedCharacterButton);
+            _menuGroup.alpha = 0f;
+            _header.SetActive(false);
+        }
+
+        private void CloseSelection()
+        {
+            Selection.Close();
+            _menuGroup.alpha = 1f;
+            _menuGroup.interactable = true;
+            _menuGroup.blocksRaycasts = true;
+            _header.SetActive(true);
+            Select(_buttons[_openedFrom]);
+        }
+
+        private void Back()
+        {
+            if (SelectionOpen) CloseSelection();
+            else ClosePanel();
+        }
+
         private static void Quit()
         {
 #if UNITY_EDITOR
@@ -122,24 +167,9 @@ namespace AuraSurvivors.UI
                 EventSystem.current.SetSelectedGameObject(button.gameObject);
         }
 
-        private static void EnsureEventSystem()
-        {
-            if (EventSystem.current != null) return;
-            var go = new GameObject("EventSystem", typeof(EventSystem));
-            go.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
-        }
-
         private void BuildInterface()
         {
-            var canvasObject = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            canvasObject.transform.SetParent(transform, false);
-            canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = canvasObject.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-
-            var root = UiFactory.Rect("Raiz", canvasObject.transform).Stretch();
+            RectTransform root = UiFactory.CreateCanvas(transform);
             _rootGroup = root.gameObject.AddComponent<CanvasGroup>();
 
             var background = UiFactory.Rect("Cenario", root).Stretch();
@@ -150,12 +180,17 @@ namespace AuraSurvivors.UI
             BuildButtons(root);
             BuildFooter(root);
             BuildPanel(root);
+
+            Selection = UiFactory.Rect("Selecao", root).Stretch().gameObject.AddComponent<CharacterSelectScreen>();
+            Selection.Build(_ambience, CloseSelection);
         }
 
         private void BuildTitle(RectTransform root)
         {
             var topLeft = new Vector2(0f, 1f);
-            _title = UiFactory.Label("Titulo", root, "AURA SURVIVORS", 112, Color.white,
+            var header = UiFactory.Rect("Cabecalho", root).Stretch();
+            _header = header.gameObject;
+            _title = UiFactory.Label("Titulo", header, "AURA SURVIVORS", 112, Color.white,
                 TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
             _title.rectTransform.Place(topLeft, topLeft, new Vector2(120f, -78f), new Vector2(1200f, 140f));
             _titleGlow = _title.gameObject.AddComponent<Outline>();
@@ -164,7 +199,7 @@ namespace AuraSurvivors.UI
             shadow.effectDistance = new Vector2(0f, -10f);
             shadow.effectColor = new Color(0f, 0f, 0f, 0.6f);
 
-            var subtitle = UiFactory.Label("Subtitulo", root, "SOBREVIVA À HORDA  •  DESPERTE SEU PODER", 26,
+            var subtitle = UiFactory.Label("Subtitulo", header, "SOBREVIVA À HORDA  •  DESPERTE SEU PODER", 26,
                 new Color(0.82f, 0.80f, 0.92f));
             subtitle.rectTransform.Place(topLeft, topLeft, new Vector2(128f, -214f), new Vector2(900f, 40f));
         }
@@ -178,8 +213,8 @@ namespace AuraSurvivors.UI
             for (int i = 0; i < Options.Length; i++)
             {
                 int index = i;
-                Button button = CreateButton(column, Options[i].label, shape, new Vector2(520f, 66f),
-                    new Vector2(0f, 1f), new Vector2(120f, -300f - i * 82f));
+                Button button = MenuButtonFactory.Create(column, Options[i].label, shape, new Vector2(520f, 66f),
+                    new Vector2(0f, 1f), new Vector2(120f, -300f - i * 82f), _ambience);
                 button.onClick.AddListener(() => Press(index));
                 _buttons.Add(button);
             }
@@ -196,32 +231,10 @@ namespace AuraSurvivors.UI
             }
         }
 
-        private Button CreateButton(Transform parent, string text, Sprite shape, Vector2 size, Vector2 anchor, Vector2 position)
-        {
-            // A área de clique fica parada; só o visual desliza no destaque.
-            var hit = UiFactory.Image(text, parent, null, Color.clear, true);
-            hit.rectTransform.Place(anchor, new Vector2(0f, 1f), position, size);
-            var button = hit.gameObject.AddComponent<Button>();
-            button.transition = Selectable.Transition.None;
-            button.targetGraphic = hit;
-
-            var visual = UiFactory.Rect("Visual", hit.transform).Stretch();
-            var background = UiFactory.Image("Fundo", visual, shape, Color.clear);
-            background.rectTransform.Stretch();
-            var accent = UiFactory.Image("Marca", visual, shape, Color.white);
-            accent.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(34f, size.y));
-            var label = UiFactory.Label("Texto", visual, text, 28, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
-            label.rectTransform.Stretch();
-            label.rectTransform.offsetMin = new Vector2(58f, 0f);
-
-            hit.gameObject.AddComponent<MenuButton>().Init(visual, background, accent, label, _ambience);
-            return button;
-        }
-
         private void BuildFooter(RectTransform root)
         {
             var stamp = Resources.Load<TextAsset>("build_info");
-            string version = "Etapa 1  •  menu principal" + (stamp != null ? "  •  build " + stamp.text.Trim() : "");
+            string version = "Etapas 1 e 2  •  menu, personagens e mapa" + (stamp != null ? "  •  build " + stamp.text.Trim() : "");
 
             var right = new Vector2(1f, 0f);
             var label = UiFactory.Label("Versao", root, version, 20, new Color(1f, 1f, 1f, 0.6f), TextAnchor.LowerRight);
@@ -251,8 +264,8 @@ namespace AuraSurvivors.UI
                 TextAnchor.MiddleCenter);
             _panelBody.rectTransform.Place(middle, middle, new Vector2(0f, 10f), new Vector2(820f, 160f));
 
-            BackButton = CreateButton(box.transform, "VOLTAR", ProceduralArt.Slanted(300, 64, 22),
-                new Vector2(300f, 66f), middle, new Vector2(-150f, -110f));
+            BackButton = MenuButtonFactory.Create(box.transform, "VOLTAR", ProceduralArt.Slanted(300, 64, 22),
+                new Vector2(300f, 66f), middle, new Vector2(-150f, -110f), _ambience);
             BackButton.navigation = new Navigation { mode = Navigation.Mode.None };
             BackButton.onClick.AddListener(ClosePanel);
 

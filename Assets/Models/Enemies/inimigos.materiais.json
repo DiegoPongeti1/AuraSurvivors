@@ -1,0 +1,46 @@
+{
+  "materials": [
+    {
+      "name": "cinza",
+      "color": "#5a4a63",
+      "shade": "#5c5078",
+      "emission": "#000000"
+    },
+    {
+      "name": "chifre",
+      "color": "#2b2030",
+      "shade": "#5c5078",
+      "emission": "#000000"
+    },
+    {
+      "name": "carapaca",
+      "color": "#7a2f2a",
+      "shade": "#6a4a78",
+      "emission": "#000000"
+    },
+    {
+      "name": "basalto",
+      "color": "#55424f",
+      "shade": "#5c5078",
+      "emission": "#000000"
+    },
+    {
+      "name": "basalto_escuro",
+      "color": "#392c39",
+      "shade": "#5c5078",
+      "emission": "#000000"
+    },
+    {
+      "name": "olho",
+      "color": "#ffe27a",
+      "shade": "#ffffff",
+      "emission": "#c08a10"
+    },
+    {
+      "name": "brasa",
+      "color": "#ff6a18",
+      "shade": "#ffffff",
+      "emission": "#a83000"
+    }
+  ]
+}

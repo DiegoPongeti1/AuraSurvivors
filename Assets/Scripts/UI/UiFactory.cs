@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace AuraSurvivors.UI
@@ -19,6 +21,26 @@ namespace AuraSurvivors.UI
                 }
                 return _font;
             }
+        }
+
+        public static void EnsureEventSystem()
+        {
+            if (EventSystem.current != null) return;
+            var go = new GameObject("EventSystem", typeof(EventSystem));
+            go.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
+        }
+
+        /// <summary>Canvas sobre a tela, escalado a partir de 1920x1080.</summary>
+        public static RectTransform CreateCanvas(Transform parent)
+        {
+            var canvas = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvas.transform.SetParent(parent, false);
+            canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvas.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            return Rect("Raiz", canvas.transform).Stretch();
         }
 
         public static RectTransform Rect(string name, Transform parent)

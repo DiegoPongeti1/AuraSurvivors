@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ddf24aa871e84754486c6149662d29e4, type: 3}
+  m_Name: Kael
+  m_EditorClassIdentifier: AuraSurvivors::AuraSurvivors.Characters.CharacterDefinition
+  id: Kael
+  order: 0
+  displayName: KAEL
+  title: "O Punho do Trov\xE3o"
+  description: "Lutador errante que canaliza rel\xE2mpagos pelo corpo. Vence pela
+    velocidade: entra, golpeia e some antes da resposta."
+  auraColor: {r: 0.15, g: 0.95, b: 0.8, a: 1}
+  prefab: {fileID: 2100027836196495159, guid: f652b8b5b81c2b24bad2fa8de082dd9c, type: 3}
+  vitality: 6
+  strength: 7
+  speed: 9
+  energy: 8
+  abilities:
+  - name: "Orbe do Trov\xE3o"
+    description: "Esfera el\xE9trica que persegue o alvo e solta arcos no caminho."
+  - name: "Passo Rel\xE2mpago"
+    description: "Correndo, deixa um rastro el\xE9trico que fulmina quem vem atr\xE1s."
+  - name: "C\xE9u em F\xFAria"
+    description: "Chuva de rel\xE2mpagos em \xE1rea ao redor."
+  transformations:
+  - name: Forma Base
+    masteryLevel: 1
+  - name: Desperto Trovejante
+    masteryLevel: 5
+  - name: Tempestade Viva
+    masteryLevel: 10
+  - name: "C\xE9u Partido"
+    masteryLevel: 20

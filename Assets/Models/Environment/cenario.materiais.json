@@ -1,0 +1,124 @@
+{
+  "materials": [
+    {
+      "name": "casca",
+      "color": "#6b4530",
+      "shade": "#6a5c8a",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "casca_clara",
+      "color": "#94704a",
+      "shade": "#6a5c8a",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "folha_escura",
+      "color": "#1f5a3a",
+      "shade": "#54709a",
+      "emission": "#000000",
+      "wind": 0.16,
+      "twoSided": true
+    },
+    {
+      "name": "folha_media",
+      "color": "#35813f",
+      "shade": "#5a729a",
+      "emission": "#000000",
+      "wind": 0.16,
+      "twoSided": true
+    },
+    {
+      "name": "folha_clara",
+      "color": "#6aa83f",
+      "shade": "#60789a",
+      "emission": "#000000",
+      "wind": 0.16,
+      "twoSided": true
+    },
+    {
+      "name": "capim",
+      "color": "#83a63a",
+      "shade": "#68789a",
+      "emission": "#000000",
+      "wind": 0.14,
+      "twoSided": true
+    },
+    {
+      "name": "flor",
+      "color": "#ff6a3d",
+      "shade": "#9a6a90",
+      "emission": "#3a0c00",
+      "wind": 0.1,
+      "twoSided": false
+    },
+    {
+      "name": "fruto",
+      "color": "#c9741f",
+      "shade": "#6a5c8a",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "rocha",
+      "color": "#6e6570",
+      "shade": "#6a5c8a",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "rocha_escura",
+      "color": "#4a434f",
+      "shade": "#6a5c8a",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "rocha_clara",
+      "color": "#8c8089",
+      "shade": "#6a5c8a",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "carvao",
+      "color": "#2a2226",
+      "shade": "#605478",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "basalto",
+      "color": "#3a2b36",
+      "shade": "#66548a",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "basalto_claro",
+      "color": "#57414a",
+      "shade": "#6a5886",
+      "emission": "#000000",
+      "wind": 0.0,
+      "twoSided": false
+    },
+    {
+      "name": "lava",
+      "color": "#ff6a14",
+      "shade": "#ffffff",
+      "emission": "#c43a05",
+      "wind": 0.0,
+      "twoSided": false
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "materials": [
+    {
+      "name": "pele",
+      "color": "#c98d63",
+      "shade": "#b07a86",
+      "emission": "#000000"
+    },
+    {
+      "name": "olho",
+      "color": "#f4f6ff",
+      "shade": "#8a7ba8",
+      "emission": "#000000"
+    },
+    {
+      "name": "iris",
+      "color": "#19c7b5",
+      "shade": "#8a7ba8",
+      "emission": "#0a4f48"
+    },
+    {
+      "name": "sobrancelha",
+      "color": "#d9dde8",
+      "shade": "#8a7ba8",
+      "emission": "#000000"
+    },
+    {
+      "name": "boca",
+      "color": "#6e3530",
+      "shade": "#8a7ba8",
+      "emission": "#000000"
+    },
+    {
+      "name": "cabelo",
+      "color": "#eef1fa",
+      "shade": "#8f9ac8",
+      "emission": "#000000"
+    },
+    {
+      "name": "roupa",
+      "color": "#12807a",
+      "shade": "#56669a",
+      "emission": "#000000"
+    },
+    {
+      "name": "calca",
+      "color": "#232742",
+      "shade": "#6a6490",
+      "emission": "#000000"
+    },
+    {
+      "name": "faixa",
+      "color": "#e8b84a",
+      "shade": "#b07a70",
+      "emission": "#000000"
+    },
+    {
+      "name": "bota",
+      "color": "#3a2a3c",
+      "shade": "#6a6490",
+      "emission": "#000000"
+    },
+    {
+      "name": "detalhe",
+      "color": "#e8b84a",
+      "shade": "#b07a70",
+      "emission": "#000000"
+    }
+  ]
+}

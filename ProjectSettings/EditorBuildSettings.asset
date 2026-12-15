@@ -8,5 +8,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/MainMenu.unity
     guid: 9e08d910179db2e49909b1189896e591
+  - enabled: 1
+    path: Assets/Scenes/ValeDaBrasa.unity
+    guid: ecb6d5c584cc28c409432b1734351dbb
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0
