@@ -1,0 +1,12 @@
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Bb]uild/
+/[Uu]serSettings/
+/Assets/Generated/
+/Assets/Generated.meta
+*.csproj
+*.sln
+*.slnx
+/ProjectSettings/PackageManager.policy

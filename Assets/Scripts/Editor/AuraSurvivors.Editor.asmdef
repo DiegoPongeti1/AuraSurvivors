@@ -1,0 +1,10 @@
+{
+  "name": "AuraSurvivors.Editor",
+  "rootNamespace": "AuraSurvivors.EditorTools",
+  "references": [
+    "AuraSurvivors",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "includePlatforms": ["Editor"]
+}

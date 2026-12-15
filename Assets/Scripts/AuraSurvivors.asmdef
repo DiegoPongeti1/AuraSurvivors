@@ -1,0 +1,6 @@
+{
+  "name": "AuraSurvivors",
+  "rootNamespace": "AuraSurvivors",
+  "references": ["Unity.InputSystem", "UnityEngine.UI"],
+  "autoReferenced": true
+}
