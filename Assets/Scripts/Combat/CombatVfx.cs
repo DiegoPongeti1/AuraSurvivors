@@ -22,6 +22,16 @@ namespace AuraSurvivors.Combat
             public Vector3 Center;
         }
 
+        /// <summary>Um bastão de luz rodando, com duas "sombras" atrás que dão o borrão do giro.</summary>
+        private sealed class Staff
+        {
+            public LineRenderer[] Lines;
+            public Transform Around;
+            public float Age, Life, Radius;
+            public Color Color;
+        }
+
+        private readonly List<Staff> _staffs = new List<Staff>();
         private readonly List<Bolt> _bolts = new List<Bolt>();
         private readonly List<Disc> _discs = new List<Disc>();
         private CombatAssets _assets;
@@ -108,6 +118,58 @@ namespace AuraSurvivors.Combat
             bolt.Life = 0.18f;
             bolt.Line.startColor = bolt.Line.endColor = color;
             bolt.Line.enabled = true;
+        }
+
+        // ------------------------------------------------------------ bastão
+
+        /// <summary>Dá duas voltas com um bastão de luz em torno de quem o segura.</summary>
+        public void Whirl(Transform around, float radius, Color color, float life)
+        {
+            Staff staff = _staffs.Find(s => !s.Lines[0].enabled);
+            if (staff == null)
+            {
+                staff = new Staff { Lines = new LineRenderer[3] };
+                for (int i = 0; i < staff.Lines.Length; i++)
+                {
+                    var line = new GameObject("Bastao").AddComponent<LineRenderer>();
+                    line.transform.SetParent(transform, false);
+                    line.sharedMaterial = _assets.bolt;
+                    line.shadowCastingMode = ShadowCastingMode.Off;
+                    line.useWorldSpace = true;
+                    line.numCapVertices = 4;
+                    line.positionCount = 5;
+                    // Grosso nas ponteiras, fino no meio.
+                    line.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.14f, 0.55f),
+                        new Keyframe(0.86f, 0.55f), new Keyframe(1f, 1f));
+                    staff.Lines[i] = line;
+                }
+                _staffs.Add(staff);
+            }
+            staff.Around = around;
+            staff.Radius = radius;
+            staff.Color = color;
+            staff.Life = life;
+            staff.Age = 0f;
+            foreach (LineRenderer line in staff.Lines) line.enabled = true;
+            Turn(staff);
+        }
+
+        private static void Turn(Staff staff)
+        {
+            Vector3 center = staff.Around.position + Vector3.up * 0.75f;
+            float progress = staff.Age / staff.Life;
+            for (int i = 0; i < staff.Lines.Length; i++)
+            {
+                float angle = (progress * 720f - i * 24f) * Mathf.Deg2Rad;
+                var way = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                LineRenderer line = staff.Lines[i];
+                for (int p = 0; p < 5; p++)
+                    line.SetPosition(p, center + way * (staff.Radius * (p / 2f - 1f)));
+                line.widthMultiplier = 0.34f - 0.07f * i;
+                Color color = staff.Color;
+                color.a = (i == 0 ? 1f : 0.45f / i) * Mathf.Clamp01((1f - progress) * 4f);
+                line.startColor = line.endColor = color;
+            }
         }
 
         // ------------------------------------------------------------ anéis e poças
@@ -231,6 +293,14 @@ namespace AuraSurvivors.Combat
                 Color color = bolt.Color;
                 color.a *= 1f - bolt.Age / bolt.Life;
                 bolt.Line.startColor = bolt.Line.endColor = color;
+            }
+            foreach (Staff staff in _staffs)
+            {
+                if (!staff.Lines[0].enabled) continue;
+                staff.Age += deltaTime;
+                if (staff.Age >= staff.Life)
+                    foreach (LineRenderer line in staff.Lines) line.enabled = false;
+                else Turn(staff);
             }
             foreach (Disc disc in _discs)
             {

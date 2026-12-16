@@ -170,9 +170,50 @@ PERFIS = {
               "ataques": ("attack2", "attack3", "attack4"), "especial": "heavyattack3",
               "pulo": "hut2", "queda": "lightattack2", "dano": ("hit2", "hit4"), "morte": "death1",
               "escolher": "hup3", "fim": "hut2"},
+    # Bonk é um garoto: a gravação bem mais aguda, passos leves e energia com som de sino.
+    "Bonk": {"tom": 1.26, "passo": (150, 2700), "grave": 75, "eletrico": True, "sino": True,
+             "ataques": ("lightattack2", "attack4", "attack3"), "especial": "heavyattack3",
+             "pulo": "hup3", "queda": "hut3", "dano": ("hit2", "hit3"), "morte": "death3",
+             "escolher": "hup1", "fim": "hut1"},
+    # Iris é uma garota baixinha e emburrada: a voz bem aguda e a energia com som de gelo trincando.
+    "Iris": {"tom": 1.40, "passo": (140, 2500), "grave": 70, "eletrico": False, "gelo": True,
+             "ataques": ("lightattack3", "lightattack1", "attack1"), "especial": "heavyattack4",
+             "pulo": "hup2", "queda": "hut1", "dano": ("hit1", "hit3"), "morte": "death3",
+             "escolher": "hup2", "fim": "hut3"},
 }
 
+def sinos(dur, base=1318.5):
+    """Três notas de sino subindo, o brilho da energia dourada."""
+    partes = []
+    for i, razao in enumerate((1.0, 1.26, 1.5)):
+        t = tempo(dur - i * 0.05)
+        nota = seno(base * razao, t) + seno(base * razao * 2.76, t) * 0.25
+        partes.append((i * 0.05, nota * queda(t, 9)))
+    return normal(misturar(*partes))[:int(dur * TAXA)]
+
+
+def gelo(dur, densidade=60):
+    """Cristais trincando: estalos curtos e agudos, cada um com uma nota de vidro."""
+    n = int(dur * TAXA)
+    x = np.zeros(n)
+    for _ in range(max(1, int(dur * densidade))):
+        a = int(sorte.integers(0, max(1, n - 4000)))
+        t = tempo(sorte.uniform(0.03, 0.09))
+        f = sorte.uniform(2200, 5200)
+        nota = (seno(f, t) + seno(f * 2.41, t) * 0.35) * queda(t, sorte.uniform(40, 90))
+        x[a:a + len(t)] += nota[:len(x[a:a + len(t)])] * sorte.uniform(0.3, 1.0)
+    return normal(x + faiscas(dur, densidade * 2, 4000) * 0.25)
+
+
 def energia(p, dur, intensidade=1.0):
+    if p.get("gelo"):
+        t = tempo(dur)
+        sopro = normal(passa_alta(passa_baixa(ruido(len(t)), 6000), 900)) * np.sin(np.pi * t / dur)
+        return gelo(dur, 60 * intensidade) * 0.8 + sopro * 0.35
+    if p.get("sino"):
+        chiado = faiscas(dur, 150 * intensidade, 2600)
+        som = sinos(dur)
+        return chiado[:len(som)] * 0.6 + som[:len(chiado)] * 0.7
     if p["eletrico"]:
         return faiscas(dur, 260 * intensidade, 1800)
     t = tempo(dur)
@@ -237,9 +278,10 @@ def golpes_de_energia():
     salvar("Vargo_couraca1", suave(crepitar + normal(passa_baixa(ruido(len(t)), 500)) * np.sin(np.pi * t / 0.6) * 0.8), 0.45)
 
 
-def orbes():
+def orbes(nomes):
     """Golpe padrão: a orbe se forma, sai zunindo e estoura."""
-    for nome, p in PERFIS.items():
+    for nome in nomes:
+        p = PERFIS[nome]
         eletrico = p["eletrico"]
         t = tempo(0.5)
         formar = carga(0.16, 300 if eletrico else 120, 1100 if eletrico else 420)
@@ -253,8 +295,41 @@ def orbes():
                                                   (0.0, energia(p, 0.3, 1.5) * queda(tempo(0.3), 9) * 0.7))), 0.7)
 
 
+def golpes_do_bonk():
+    """Giro do bastão (dois zunidos e um toque de madeira) e a faísca azul do joinha."""
+    t = tempo(0.12)
+    madeira = (seno(420, t) + seno(1130, t) * 0.4) * queda(t, 45)
+    salvar("Bonk_bastao1", misturar((0.0, vento_de_golpe(0.24, 500, 3200)), (0.2, vento_de_golpe(0.24, 700, 4200) * 0.9),
+                                    (0.17, madeira * 0.5), (0.37, madeira * 0.4)), 0.6)
+    t = tempo(0.4)
+    descida = seno(np.linspace(2400, 500, len(t)), t) * queda(t, 11)
+    salvar("Bonk_faisca1", suave(faiscas(0.4, 520, 3000) * queda(t, 7) + descida * 0.45), 0.55)
+
+
 os.makedirs(SAIDA, exist_ok=True)
-for nome_personagem, perfil in PERFIS.items():
-    personagem(nome_personagem, perfil)
+for nome_personagem in ("Kael", "Vargo"):
+    personagem(nome_personagem, PERFIS[nome_personagem])
 golpes_de_energia()
-orbes()
+orbes(("Kael", "Vargo"))
+# O Bonk vem depois para o sorteio dos ruídos não mudar os sons que já existiam.
+personagem("Bonk", PERFIS["Bonk"])
+orbes(("Bonk",))
+golpes_do_bonk()
+
+
+def golpes_da_iris():
+    """Pancada do tacape no chão congelando tudo, e o redemoinho da nevasca."""
+    t = tempo(0.7)
+    baque = seno(70 * np.exp(-t * 6) + 45, t) * queda(t, 7) * 1.4
+    pedra = normal(passa_baixa(ruido(len(t)), 900)) * queda(t, 14)
+    salvar("Iris_pancada1", suave(misturar((0.0, vento_de_golpe(0.18, 500, 2600) * 0.5), (0.15, baque), (0.15, pedra * 0.8),
+                                           (0.17, gelo(0.5, 90) * 0.7))), 0.8)
+    t = tempo(1.0)
+    rodando = passa_alta(passa_baixa(ruido(len(t)), 5000), 500) * (0.6 + 0.4 * seno(5, t))
+    salvar("Iris_nevasca1", suave(normal(rodando) * np.sin(np.pi * t / 1.0) + gelo(1.0, 25) * 0.3), 0.5)
+
+
+# A Iris vem por último para não mudar o sorteio dos sons que já existiam.
+personagem("Iris", PERFIS["Iris"])
+orbes(("Iris",))
+golpes_da_iris()

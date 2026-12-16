@@ -110,6 +110,10 @@ namespace AuraSurvivors.UI
             yield return TestMap(menu);
 
             menu = FindFirstObjectByType<MainMenu>();
+            string playerMap = PlayerPrefs.GetString(MainMenu.MapKey, "");
+            yield return TestSnowMap(menu);
+            menu = FindFirstObjectByType<MainMenu>();
+            if (playerMap.Length > 0) PlayerPrefs.SetString(MainMenu.MapKey, playerMap);
             PlayerPrefs.SetString(CharacterSelectScreen.SaveKey, playerChoice);
             if (playerSettings.Length > 0) PlayerPrefs.SetString(GameSettings.Key, playerSettings);
             else PlayerPrefs.DeleteKey(GameSettings.Key);
@@ -130,7 +134,7 @@ namespace AuraSurvivors.UI
             yield return Click(menu.Buttons[SelectionIndex]);
             CharacterSelectScreen screen = menu.Selection;
             Check(menu.SelectionOpen, "abre a seleção de personagem");
-            Check(screen.Characters.Count == 2, "há 2 personagens");
+            Check(screen.Characters.Count == 4, "há 4 personagens");
 
             for (int c = 0; c < screen.CharacterButtons.Count; c++)
             {
@@ -170,6 +174,10 @@ namespace AuraSurvivors.UI
                 Check(PlayerPrefs.GetString(CharacterSelectScreen.SaveKey) == id, "ESCOLHER guarda " + id);
             }
 
+            // Os testes de mapa e combate seguem com o Vargo; o Bonk é testado no fim.
+            yield return Click(screen.CharacterButtons[1]);
+            yield return Click(screen.ChooseButton);
+
             yield return Click(screen.BackButton);
             Check(!menu.SelectionOpen, "VOLTAR fecha a seleção");
         }
@@ -178,8 +186,14 @@ namespace AuraSurvivors.UI
         {
             string chosen = PlayerPrefs.GetString(CharacterSelectScreen.SaveKey);
             yield return Click(menu.Buttons[PlayIndex]);
+            Check(menu.MapsOpen && menu.MapButtons.Count == 2, "JOGAR abre a escolha entre os 2 mapas");
+            yield return Capture("escolha_mapa.png");
+            yield return Click(menu.MapBackButton);
+            Check(!menu.MapsOpen, "VOLTAR fecha a escolha de mapa");
+            yield return Click(menu.Buttons[PlayIndex]);
+            yield return Click(menu.MapButtons[0]);
             yield return new WaitForSecondsRealtime(1f);
-            Check(SceneManager.GetActiveScene().name == GameSession.MapScene, "JOGAR carrega o mapa");
+            Check(SceneManager.GetActiveScene().name == GameSession.FireMap, "JOGAR carrega o Vale da Brasa");
 
             var session = FindFirstObjectByType<GameSession>();
             if (session == null)
@@ -611,6 +625,138 @@ namespace AuraSurvivors.UI
             yield return Fight(session, 6f);
             Check(session.Combat.Horde.AliveCount + session.Combat.Horde.Kills > 0, "as ondas criam inimigos");
             session.Combat.Horde.SpawningEnabled = false;
+
+            yield return TestBonk(session);
+            yield return TestIris();
+        }
+
+        /// <summary>O Vale das Neves: entra pelo menu, visita cada lugar, luta e volta ao menu.</summary>
+        private IEnumerator TestSnowMap(MainMenu menu)
+        {
+            PlayerPrefs.SetString(CharacterSelectScreen.SaveKey, "Iris");
+            yield return Click(menu.Buttons[PlayIndex]);
+            yield return Click(menu.MapButtons[1]);
+            yield return new WaitForSecondsRealtime(1.5f);
+            Check(SceneManager.GetActiveScene().name == GameSession.SnowMap, "o segundo mapa carrega o Vale das Neves");
+            var session = FindFirstObjectByType<GameSession>();
+            if (session == null)
+            {
+                Check(false, "a partida no Vale das Neves existe");
+                yield break;
+            }
+            session.Combat.Horde.SpawningEnabled = false;
+            Check(session.MapName == "VALE DAS NEVES", "o HUD mostra o nome do Vale das Neves");
+            Check(session.Eruption == null, "o Vale das Neves não tem vulcão");
+            yield return new WaitForSecondsRealtime(2f);
+            yield return Capture("neve_abertura.png");
+            Log($"{1f / Time.smoothDeltaTime:0} fps no Vale das Neves");
+
+            var regions = FindFirstObjectByType<MapRegions>();
+            int index = 0;
+            foreach (MapRegions.Region region in regions.All)
+            {
+                Vector3 at = new Vector3(region.center.x, 0f, region.center.y);
+                Vector3 toward = -at.normalized;
+                if (at.sqrMagnitude < 1f) toward = Vector3.forward;
+                // Fica na beira do lugar, olhando para o meio dele.
+                Vector3 stand = at - toward * (region.radius * 0.55f);
+                float yaw = Mathf.Atan2(toward.x, toward.z) * Mathf.Rad2Deg;
+                if (at.sqrMagnitude < 1f) { stand = new Vector3(0f, 0f, -8f); yaw = 0f; }
+                yield return Place(session.Player, stand, yaw);
+                yield return new WaitForSecondsRealtime(1.2f);
+                Check(session.Region == region.name, $"o HUD anuncia {region.name} (\"{session.Region}\")");
+                yield return Capture($"neve_lugar{++index}.png");
+            }
+
+            yield return Place(session.Player, new Vector3(0f, 0f, 0f));
+            session.Combat.Horde.SpawningEnabled = true;
+            yield return Fight(session, 6f);
+            yield return Capture("neve_combate.png");
+            for (int form = 1; form <= session.Transformation.LastForm; form++)
+            {
+                yield return Tap(Key.T);
+                yield return new WaitForSecondsRealtime(1.1f);
+                while (session.Player.Busy) yield return null;
+            }
+            yield return Fight(session, 3f);
+            yield return Capture("neve_ultima_forma.png");
+
+            yield return Tap(Key.Escape);
+            yield return Click(session.MenuButtonInPause);
+            yield return new WaitForSecondsRealtime(1f);
+            Check(SceneManager.GetActiveScene().name == GameSession.MenuScene, "do Vale das Neves volta ao menu");
+        }
+
+        private IEnumerator TestIris()
+        {
+            GameSession session = FindFirstObjectByType<GameSession>();
+            CombatDirector combat = session.Combat;
+            for (int i = 0; i < 20 && !combat.Hero.Dead; i++)
+            {
+                combat.Hero.Take(1e7f);
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+            yield return new WaitForSecondsRealtime(1.8f);
+            PlayerPrefs.SetString(CharacterSelectScreen.SaveKey, "Iris");
+            yield return Click(session.CombatHud.RetryButton);
+            yield return new WaitForSecondsRealtime(1f);
+            session = FindFirstObjectByType<GameSession>();
+            Check(session != null && session.Character.id == "Iris", "a partida começa com a Iris");
+            session.Combat.Horde.SpawningEnabled = false;
+            yield return new WaitForSecondsRealtime(2.5f);
+            yield return Capture("iris_mapa.png");
+            yield return Hold(Key.W, 0.6f, () => { });
+            yield return Capture("iris_correndo.png");
+
+            yield return LevelUp(session, "iris_melhorias.png");
+            yield return TestAttacks(session, "combate_iris.png");
+            foreach (string action in new[] { "ataque", "orbe", "estouro", "especial", "pancada", "nevasca" })
+                Check(GameAudio.Count("Iris_" + action) > 0, "Iris emite o som de " + action);
+
+            session.Combat.Horde.Clear();
+            for (int form = 1; form <= session.Transformation.LastForm; form++)
+            {
+                yield return Tap(Key.T);
+                yield return new WaitForSecondsRealtime(1.1f);
+                yield return Capture($"iris_forma{form}.png");
+                while (session.Player.Busy) yield return null;
+            }
+        }
+
+        private IEnumerator TestBonk(GameSession session)
+        {
+            CombatDirector combat = session.Combat;
+            for (int i = 0; i < 20 && !combat.Hero.Dead; i++)
+            {
+                combat.Hero.Take(1e7f);
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+            yield return new WaitForSecondsRealtime(1.8f);
+            PlayerPrefs.SetString(CharacterSelectScreen.SaveKey, "Bonk");
+            yield return Click(session.CombatHud.RetryButton);
+            yield return new WaitForSecondsRealtime(1f);
+            session = FindFirstObjectByType<GameSession>();
+            Check(session != null && session.Character.id == "Bonk", "a partida começa com o Bonk");
+            session.Combat.Horde.SpawningEnabled = false;
+            yield return new WaitForSecondsRealtime(2.5f);
+            yield return Capture("bonk_mapa.png");
+            // Andando de ré a câmera continua atrás; virando para o lado dá para ver o perfil no jogo.
+            yield return Hold(Key.W, 0.6f, () => { });
+            yield return Capture("bonk_correndo.png");
+
+            yield return LevelUp(session, "bonk_melhorias.png");
+            yield return TestAttacks(session, "combate_bonk.png");
+            foreach (string action in new[] { "ataque", "orbe", "estouro", "especial", "bastao", "faisca" })
+                Check(GameAudio.Count("Bonk_" + action) > 0, "Bonk emite o som de " + action);
+
+            session.Combat.Horde.Clear();
+            for (int form = 1; form <= session.Transformation.LastForm; form++)
+            {
+                yield return Tap(Key.T);
+                yield return new WaitForSecondsRealtime(1.1f);
+                yield return Capture($"bonk_forma{form}.png");
+                while (session.Player.Busy) yield return null;
+            }
         }
 
         private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;

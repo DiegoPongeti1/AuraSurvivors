@@ -14,11 +14,17 @@ namespace AuraSurvivors.Game
             public float radius;
         }
 
+        [SerializeField] private string mapName = "VALE DA BRASA";
         [SerializeField] private Region[] regions;
 
         public Region[] All => regions;
+        public string MapName => mapName;
 
-        public void Configure(Region[] list) => regions = list;
+        public void Configure(Region[] list, string name = "VALE DA BRASA")
+        {
+            regions = list;
+            mapName = name;
+        }
 
         /// <summary>Nome do lugar em que o ponto está, ou null em campo aberto.</summary>
         public string At(Vector3 position)

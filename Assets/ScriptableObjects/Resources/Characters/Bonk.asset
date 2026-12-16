@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ddf24aa871e84754486c6149662d29e4, type: 3}
+  m_Name: Bonk
+  m_EditorClassIdentifier: AuraSurvivors::AuraSurvivors.Characters.CharacterDefinition
+  id: Bonk
+  order: 2
+  displayName: BONK
+  title: O Pequeno Gigante da Arena
+  description: "Lutador mirim que nunca recusa um desafio. Soca, faz joinha e gira
+    o bast\xE3o at\xE9 a arena inteira ficar tonta."
+  auraColor: {r: 1, g: 0.8, b: 0.18, a: 1}
+  prefab: {fileID: 1179642345024571646, guid: 7bfc4796f20b33840bec0a8b74e9e911, type: 3}
+  vitality: 8
+  strength: 8
+  speed: 7
+  energy: 7
+  abilities:
+  - name: Orbe Dourada
+    description: Bola de energia que quica de um inimigo para outro.
+  - name: "Giro do Bast\xE3o"
+    description: "Roda o bast\xE3o em volta e joga todo mundo para longe."
+  - name: "Fa\xEDsca Azul"
+    description: Do joinha sai um raio que salta entre os inimigos.
+  transformations:
+  - name: Forma Base
+    masteryLevel: 1
+  - name: "F\xF4lego Dourado"
+    masteryLevel: 5
+  - name: Punho Radiante
+    masteryLevel: 10
+  - name: "Lenda do Bast\xE3o"
+    masteryLevel: 20

@@ -97,7 +97,8 @@ namespace AuraSurvivors.EditorTools
             EditorBuildSettings.scenes = new[]
             {
                 new EditorBuildSettingsScene(ScenePath, true),
-                new EditorBuildSettingsScene(MapBuilder.ScenePath, true)
+                new EditorBuildSettingsScene(MapBuilder.ScenePath, true),
+                new EditorBuildSettingsScene(NatalMapBuilder.ScenePath, true)
             };
         }
     }

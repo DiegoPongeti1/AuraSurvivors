@@ -15,7 +15,11 @@ namespace AuraSurvivors.Game
     /// <summary>Entra no mapa com o personagem escolhido e cuida do HUD, da pausa e do fim da partida.</summary>
     public sealed class GameSession : MonoBehaviour
     {
-        public const string MapScene = "ValeDaBrasa";
+        public const string FireMap = "ValeDaBrasa";
+        public const string SnowMap = "ValeDasNeves";
+
+        /// <summary>O mapa escolhido no menu; JOGAR e "jogar de novo" usam este.</summary>
+        public static string MapScene = FireMap;
         public const string MenuScene = "MainMenu";
 
         [SerializeField] private Vector3 spawnPoint = new Vector3(0f, 2f, 0f);
@@ -36,6 +40,7 @@ namespace AuraSurvivors.Game
         public CombatHud CombatHud { get; private set; }
         public CharacterDefinition Character { get; private set; }
         public VolcanoEruption Eruption { get; private set; }
+        public string MapName => _regions != null && !string.IsNullOrEmpty(_regions.MapName) ? _regions.MapName : "VALE DA BRASA";
         public FollowCamera Camera => followCamera;
         public Button ResumeButton { get; private set; }
         public Button MenuButtonInPause { get; private set; }
@@ -117,10 +122,13 @@ namespace AuraSurvivors.Game
             Combat.Hero.Hurt += () => CombatHud.Flash();
             Combat.Hero.Died += () => StartCoroutine(Die());
 
-            // A última transformação desperta o vulcão.
+            // A última transformação desperta o vulcão (só o Vale da Brasa tem um).
             Eruption = FindFirstObjectByType<VolcanoEruption>();
-            Eruption.Init(combatAssets, Combat.Vfx, Combat.Ground, player.transform, followCamera);
-            Transformation.Changed += () => Eruption.SetActive(Transformation.Form == Transformation.LastForm);
+            if (Eruption != null)
+            {
+                Eruption.Init(combatAssets, Combat.Vfx, Combat.Ground, player.transform, followCamera);
+                Transformation.Changed += () => Eruption.SetActive(Transformation.Form == Transformation.LastForm);
+            }
         }
 
         private void Update()
@@ -130,7 +138,7 @@ namespace AuraSurvivors.Game
             if (here != Region)
             {
                 Region = here;
-                _place.text = here.Length > 0 ? "VALE DA BRASA  •  " + here : "VALE DA BRASA  •  sobreviva o máximo que puder";
+                _place.text = MapName + "  •  " + (here.Length > 0 ? here : "sobreviva o máximo que puder");
                 if (here.Length > 0)
                 {
                     _banner.text = here;
@@ -178,7 +186,8 @@ namespace AuraSurvivors.Game
                 TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
             name.rectTransform.Place(topLeft, topLeft, new Vector2(40f, -28f), new Vector2(500f, 56f));
             name.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2f, -3f);
-            var place = UiFactory.Label("Local", root, "VALE DA BRASA  •  sobreviva o máximo que puder", 20,
+            _regions = FindFirstObjectByType<MapRegions>();
+            var place = UiFactory.Label("Local", root, MapName + "  •  sobreviva o máximo que puder", 20,
                 Character.auraColor, TextAnchor.MiddleLeft, FontStyle.Bold);
             _place = place;
             var high = new Vector2(0.5f, 1f);
@@ -187,7 +196,6 @@ namespace AuraSurvivors.Game
             _banner.rectTransform.Place(high, high, new Vector2(0f, -100f), new Vector2(900f, 56f));
             _banner.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2f, -3f);
             _banner.color = Color.clear;
-            _regions = FindFirstObjectByType<MapRegions>();
             place.rectTransform.Place(topLeft, topLeft, new Vector2(42f, -86f), new Vector2(900f, 30f));
             place.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1f, -2f);
             var form = UiFactory.Label("Forma", root, "", 22, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -206,7 +214,8 @@ namespace AuraSurvivors.Game
             help.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1f, -2f);
 
             CombatHud = gameObject.AddComponent<CombatHud>();
-            CombatHud.Init(root, Combat, Character.auraColor, () => Leave(MapScene), () => Leave(MenuScene));
+            CombatHud.Init(root, Combat, Character.auraColor, () => Leave(SceneManager.GetActiveScene().name),
+                () => Leave(MenuScene));
             CombatHud.Changed += UpdateTimeScale;
 
             var veil = UiFactory.Image("Pausa", root, null, new Color(0.01f, 0.01f, 0.04f, 0.72f), true);

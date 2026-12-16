@@ -78,6 +78,10 @@ namespace AuraSurvivors.Combat
         {
             if (characterId == "Kael")
                 return slot == 0 ? new ThunderOrb() : slot == 1 ? (Weapon)new LightningStep() : new SkyFury();
+            if (characterId == "Bonk")
+                return slot == 0 ? new GoldenOrb() : slot == 1 ? (Weapon)new StaffSpin() : new BlueSpark();
+            if (characterId == "Iris")
+                return slot == 0 ? new IceOrb() : slot == 1 ? (Weapon)new GlacialSmash() : new Blizzard();
             return slot == 0 ? new MagmaOrb() : slot == 1 ? (Weapon)new MagmaSpurt() : new IgneousShell();
         }
     }
@@ -96,6 +100,8 @@ namespace AuraSurvivors.Combat
         protected abstract float Damage { get; }
         protected abstract float Splash { get; }
         protected abstract float Size { get; }
+        /// <summary>Quantas vezes a orbe pula para outro inimigo depois de acertar.</summary>
+        protected virtual int Bounces => 0;
 
         protected override bool Fire()
         {
@@ -107,7 +113,7 @@ namespace AuraSurvivors.Combat
                 if (target == null) break;
                 _aimed.Add(target);
                 Battle.Orbs.Launch(target, Damage * Battle.Power, Splash * Battle.Hero.Area,
-                    Size * (1f + 0.12f * Battle.Transformation.Form));
+                    Size * (1f + 0.12f * Battle.Transformation.Form), Bounces);
             }
             if (_aimed.Count == 0) return false;
             Battle.Controller.Flourish("Attack", 0.45f);
@@ -294,6 +300,73 @@ namespace AuraSurvivors.Combat
             }
             HitAll(center, radius, (4f + 2.5f * Level) * Battle.Power, 1.5f);
             if (Battle.Targets.Count > 0) GameAudio.Character("Vargo", "couraca", 0.35f, 1.4f);
+            return true;
+        }
+    }
+
+    // ------------------------------------------------------------ Bonk
+
+    /// <summary>Orbe dourada que quica de um inimigo para outro.</summary>
+    public sealed class GoldenOrb : OrbWeapon
+    {
+        protected override string Id => "Bonk";
+        protected override float Interval => 1.35f - 0.07f * Level;
+        protected override float Damage => 13f + 4.5f * (Level - 1);
+        protected override float Splash => 1.1f + 0.1f * Level;
+        protected override float Size => 0.46f;
+        protected override int Bounces => 1 + Level / 2;
+    }
+
+    /// <summary>O bastão roda em volta dele e arremessa quem estiver perto.</summary>
+    public sealed class StaffSpin : Weapon
+    {
+        private static readonly Color Gold = new Color(1f, 0.74f, 0.2f);
+
+        protected override float Interval => 2.6f - 0.2f * Level;
+
+        protected override bool Fire()
+        {
+            float radius = (2.5f + 0.28f * Level) * Battle.Hero.Area;
+            Vector3 center = Battle.Player.position;
+            if (Battle.Horde.Nearest(center, radius + 0.4f) == null) return false;
+
+            Battle.Controller.Flourish("Attack", 0.45f);
+            Battle.Vfx.Whirl(Battle.Player, radius, Gold, 0.45f);
+            Battle.Vfx.Ring(center, radius, Gold);
+            HitAll(center, radius, (11f + 5f * Level) * Battle.Power, 13f);
+            GameAudio.Character("Bonk", "bastao", 0.6f, 0.5f);
+            return true;
+        }
+    }
+
+    /// <summary>Do joinha sai um raio azul que salta de inimigo em inimigo.</summary>
+    public sealed class BlueSpark : Weapon
+    {
+        private readonly List<Enemy> _struck = new List<Enemy>();
+
+        protected override float Interval => 3.3f - 0.22f * Level;
+
+        protected override bool Fire()
+        {
+            Enemy next = Battle.Horde.Nearest(Battle.Player.position, 12f);
+            if (next == null) return false;
+
+            _struck.Clear();
+            Vector3 from = Battle.Chest;
+            var blue = new Color(0.3f, 0.65f, 1f);
+            for (int i = 0; i < 3 + Level && next != null; i++)
+            {
+                _struck.Add(next);
+                Vector3 point = next.Position;
+                Vector3 hit = point + Vector3.up * 0.7f;
+                Battle.Vfx.Lightning(from, hit, blue, 0.55f);
+                Battle.Vfx.Sparks(hit, new Color(0.65f, 0.85f, 1f), 8, 5f);
+                Battle.Horde.Hit(next, (17f + 6f * Level) * Battle.Power * Battle.Hero.Area, Vector3.zero);
+                from = hit;
+                next = Battle.Horde.Nearest(point, 7f, _struck);
+            }
+            GameAudio.Character("Bonk", "faisca", 0.65f, 0.3f);
+            GameAudio.Character("Bonk", "especial", 0.7f, 3f);
             return true;
         }
     }

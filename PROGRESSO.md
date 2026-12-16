@@ -1,6 +1,6 @@
 # Progresso
 
-## Concluído (14/12/2026)
+## Concluído (15/12/2026)
 
 ### Menu principal
 
@@ -11,6 +11,17 @@
 
 - Modelos, esqueletos e animações gerados por `Tools/blender/criar_personagens.py`.
 - Tela de seleção com prévia 3D, atributos, transformações, habilidades e escolha salva.
+
+### Personagem: Bonk
+
+- Lutador mirim feito a partir de uma arte fornecida: rosto pintado, cabelo em mechas, faixa com
+  placa, colete, faixa na cintura, ataduras, bastão nas costas, orbe na mão e joinha.
+- Acabamento mais fino que o de Kael e Vargo: textura, sombra pintada nas dobras, brilho e
+  contorno liso (`Tools/blender/bonk.py`, `malha.py` e `Toon.shader`).
+- Três golpes próprios: Orbe Dourada (quica entre inimigos), Giro do Bastão (empurra em volta) e
+  Faísca Azul (raio que salta de um inimigo a outro).
+- Voz e sons próprios, mais agudos.
+- `previa_toon.py` gera imagens do modelo no Blender, parecidas com o visual do jogo.
 
 ### Mapa: Vale da Brasa
 
@@ -46,8 +57,8 @@
 - Efeitos, ambiente e duas músicas originais, sintetizados por `Tools/audio/criar_sons.py`.
 - Cada personagem tem voz e som próprios para passos, pulo, queda, golpes, orbe, dano, morte,
   transformação, aura e seleção (`Tools/audio/criar_vozes.py`). As vozes são gravações de uma
-  pessoa, do "Warrior Voice Pack" de John Carroll (CC0), mais agudas no Kael e mais graves no
-  Vargo, tocadas abaixo dos efeitos.
+  pessoa, do "Warrior Voice Pack" de John Carroll (CC0), mais agudas no Kael e no Bonk e mais
+  graves no Vargo, tocadas abaixo dos efeitos.
 - Botão de ligar e desligar o som na pausa.
 
 ### Configurações (menu principal e pausa)
@@ -61,8 +72,8 @@
 ## Testado
 
 Teste automático no executável (1600x900, janela ampliada durante parte dos testes):
-141 verificações, 0 falhas, 0 erros. 144 fps (limite do V-Sync) no menu e nos oito lugares do
-mapa; entre 124 e 141 fps com 138 a 159 inimigos na tela.
+171 verificações, 0 falhas, 0 erros, incluindo os três personagens. 144 fps (limite do V-Sync)
+no menu, nos oito lugares do mapa e com 135 a 186 inimigos na tela.
 
 Ainda não testado: uma partida longa jogada de verdade (o equilíbrio é um primeiro palpite),
 gamepad, navegação do menu principal por teclado, andar com Shift, roda do mouse, trocar para

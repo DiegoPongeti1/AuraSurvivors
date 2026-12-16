@@ -18,7 +18,8 @@ namespace AuraSurvivors.EditorTools
     {
         private void OnPreprocessModel()
         {
-            if (!assetPath.StartsWith(MapBuilder.ModelFolder + "/", StringComparison.Ordinal)) return;
+            if (!assetPath.StartsWith(MapBuilder.ModelFolder + "/", StringComparison.Ordinal) &&
+                !assetPath.StartsWith(NatalMapBuilder.ModelFolder + "/", StringComparison.Ordinal)) return;
             var importer = (ModelImporter)assetImporter;
             importer.isReadable = true;
             importer.animationType = ModelImporterAnimationType.None;
@@ -876,7 +877,7 @@ namespace AuraSurvivors.EditorTools
                 ParticleMaterial("respingo", false, 1.2f));
         }
 
-        private static void SaveAsset(Object asset, string path)
+        internal static void SaveAsset(Object asset, string path)
         {
             AssetDatabase.DeleteAsset(path);
             AssetDatabase.CreateAsset(asset, path);
@@ -897,7 +898,7 @@ namespace AuraSurvivors.EditorTools
             Static(volcano);
         }
 
-        private static Material ParticleMaterial(string name, bool additive, float softness)
+        internal static Material ParticleMaterial(string name, bool additive, float softness)
         {
             string path = $"{MaterialFolder}/{name}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -912,7 +913,7 @@ namespace AuraSurvivors.EditorTools
             return material;
         }
 
-        private static ParticleSystem Particles(string name, Transform parent, Vector3 position, Material material,
+        internal static ParticleSystem Particles(string name, Transform parent, Vector3 position, Material material,
             float lifetime, Vector2 speed, Vector2 size, float rate, int max)
         {
             var go = new GameObject(name);
@@ -935,7 +936,7 @@ namespace AuraSurvivors.EditorTools
             return system;
         }
 
-        private static void Fade(ParticleSystem system, Color start, Color end, float alpha)
+        internal static void Fade(ParticleSystem system, Color start, Color end, float alpha)
         {
             var gradient = new Gradient();
             gradient.SetKeys(
@@ -1073,7 +1074,11 @@ namespace AuraSurvivors.EditorTools
             return material;
         }
 
-        private static void BuildSession(Transform world)
+        private static void BuildSession(Transform world) =>
+            BuildSession(new Vector3(0f, Height(0f, 0f) + 0.2f, 0f), _materials["rocha_escura"]);
+
+        /// <summary>Câmera e partida; <paramref name="rock"/> é o material das lascas de pedra dos golpes.</summary>
+        internal static void BuildSession(Vector3 start, Material rock)
         {
             var camera = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.Skybox;
@@ -1096,7 +1101,7 @@ namespace AuraSurvivors.EditorTools
             {
                 crack = crack,
                 aura = ParticleMaterial("aura", true, 1.3f),
-                rock = _materials["rocha_escura"]
+                rock = rock
             };
 
             Material gem = Material("cristal", new Color(0.3f, 0.85f, 1f), new Color(0.6f, 0.6f, 0.9f));
@@ -1109,10 +1114,10 @@ namespace AuraSurvivors.EditorTools
                 gem = gem,
                 orbCore = OrbMaterial("orbe_miolo", false),
                 orbHalo = OrbMaterial("orbe_halo", true),
-                rock = _materials["rocha_escura"],
+                rock = rock,
                 lava = LavaMaterial()
             };
-            session.Configure(new Vector3(0f, Height(0f, 0f) + 0.2f, 0f), follow, effects, combat);
+            session.Configure(start, follow, effects, combat);
         }
     }
 }

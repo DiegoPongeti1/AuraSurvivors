@@ -1,0 +1,264 @@
+{
+  "materials": [
+    {
+      "name": "rosto",
+      "color": "#ffffff",
+      "shade": "#e7a2a6",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": 0.005,
+      "texture": "Iris_rosto.png",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "pele",
+      "color": "#f9d5bd",
+      "shade": "#e7a2a6",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": 0.005,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "unha",
+      "color": "#ffd9d0",
+      "shade": "#e0a8b0",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": -1,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "linha",
+      "color": "#5a2a2a",
+      "shade": "#7a5060",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": -1,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "cabelo",
+      "color": "#ffffff",
+      "shade": "#c47ab0",
+      "emission": "#000000",
+      "gloss": "#40202c",
+      "outline": 0.0055,
+      "texture": "Iris_cabelo.png",
+      "rim": "#5a3048"
+    },
+    {
+      "name": "gorro",
+      "color": "#ffffff",
+      "shade": "#9a4a74",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": 0.005,
+      "texture": "Iris_gorro.png",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "pano",
+      "color": "#ffffff",
+      "shade": "#9a4a74",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": 0.0045,
+      "texture": "Iris_pano.png",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "pano_escuro",
+      "color": "#ffffff",
+      "shade": "#8a4a70",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": -1,
+      "texture": "Iris_pano_escuro.png",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "pelo",
+      "color": "#ffffff",
+      "shade": "#aeb0d6",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": 0.0035,
+      "texture": "Iris_pelo.png",
+      "rim": "#3a3a50"
+    },
+    {
+      "name": "branco",
+      "color": "#fbf7ef",
+      "shade": "#b8b4d0",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": -1,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "couro",
+      "color": "#ffffff",
+      "shade": "#9a7088",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": 0.004,
+      "texture": "Iris_couro.png",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "couro_fino",
+      "color": "#6a3e22",
+      "shade": "#8a6478",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": -1,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "metal",
+      "color": "#c9ccd4",
+      "shade": "#7c7c9c",
+      "emission": "#000000",
+      "gloss": "#5a5a60",
+      "outline": 0.003,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "metal_escuro",
+      "color": "#3a3640",
+      "shade": "#6a6080",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": -1,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "ouro",
+      "color": "#f2c04a",
+      "shade": "#c0806a",
+      "emission": "#1c1000",
+      "gloss": "#7a6020",
+      "outline": 0.003,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "fruta",
+      "color": "#d8202c",
+      "shade": "#9a3a60",
+      "emission": "#2a0004",
+      "gloss": "#6a2020",
+      "outline": 0.003,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "folha",
+      "color": "#21823e",
+      "shade": "#3e6a70",
+      "emission": "#000000",
+      "gloss": "#1a3a20",
+      "outline": 0.003,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "folha_veio",
+      "color": "#5aa860",
+      "shade": "#5a8070",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": -1,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "osso",
+      "color": "#f1e8d2",
+      "shade": "#b8a8b0",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": 0.004,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "dente",
+      "color": "#f6f1e4",
+      "shade": "#bcb0b8",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": 0.003,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "madeira",
+      "color": "#ffffff",
+      "shade": "#a07a88",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": 0.0045,
+      "texture": "Iris_madeira.png",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "pedra",
+      "color": "#ffffff",
+      "shade": "#7a7898",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": 0.005,
+      "texture": "Iris_pedra.png",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "corda_vermelha",
+      "color": "#d22430",
+      "shade": "#9a3a60",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": -1,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "corda_branca",
+      "color": "#f6f2ea",
+      "shade": "#bab4cc",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": -1,
+      "texture": "",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "estopa",
+      "color": "#ffffff",
+      "shade": "#a48098",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": 0.004,
+      "texture": "Iris_estopa.png",
+      "rim": "#4c4030"
+    },
+    {
+      "name": "estopa_escura",
+      "color": "#b08868",
+      "shade": "#8a6a80",
+      "emission": "#000000",
+      "gloss": "#000000",
+      "outline": -1,
+      "texture": "Iris_estopa.png",
+      "rim": "#4c4030"
+    }
+  ]
+}

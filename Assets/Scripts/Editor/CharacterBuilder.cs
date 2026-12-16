@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using AuraSurvivors.Characters;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace AuraSurvivors.EditorTools
 {
@@ -20,6 +22,41 @@ namespace AuraSurvivors.EditorTools
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+        }
+
+        private void OnPreprocessTexture()
+        {
+            if (!IsCharacter) return;
+            var importer = (TextureImporter)assetImporter;
+            importer.wrapMode = TextureWrapMode.Clamp; // fora da frente do rosto é só pele
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            importer.anisoLevel = 4;
+        }
+
+        // Guarda nas tangentes a normal média de cada ponto, usada pelo contorno liso do shader.
+        private void OnPostprocessModel(GameObject root)
+        {
+            if (!IsCharacter) return;
+            foreach (SkinnedMeshRenderer skin in root.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                Mesh mesh = skin.sharedMesh;
+                Vector3[] vertices = mesh.vertices, normals = mesh.normals;
+                var sums = new Dictionary<Vector3Int, Vector3>(vertices.Length);
+                var keys = new Vector3Int[vertices.Length];
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    keys[i] = Vector3Int.RoundToInt(vertices[i] * 10000f);
+                    sums.TryGetValue(keys[i], out Vector3 sum);
+                    sums[keys[i]] = sum + normals[i];
+                }
+                var tangents = new Vector4[vertices.Length];
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    Vector3 n = sums[keys[i]].normalized;
+                    tangents[i] = new Vector4(n.x, n.y, n.z, 1f);
+                }
+                mesh.tangents = tangents;
+            }
         }
 
         private void OnPreprocessAnimation()
@@ -48,7 +85,13 @@ namespace AuraSurvivors.EditorTools
 
         public static readonly string[] States = { "Idle", "Walk", "Run", "Attack", "Special", "Hurt", "Transform" };
 
-        [Serializable] private class PaletteEntry { public string name, color, shade, emission; }
+        [Serializable] private class PaletteEntry
+        {
+            public string name, color, shade, emission;
+            // Só dos modelos com acabamento fino; outline 0 usa o padrão e negativo tira o contorno.
+            public string gloss, rim, texture;
+            public float outline;
+        }
         [Serializable] private class Palette { public PaletteEntry[] materials; }
 
         [MenuItem("Aura Survivors/Gerar personagens")]
@@ -97,6 +140,48 @@ namespace AuraSurvivors.EditorTools
                 {
                     Form("Forma Base", 1), Form("Brasa Viva", 5),
                     Form("Coração de Magma", 10), Form("Vulcão Ancestral", 20),
+                };
+            });
+
+            BuildCharacter("Bonk", new Color(1.00f, 0.80f, 0.18f), d =>
+            {
+                d.order = 2;
+                d.displayName = "BONK";
+                d.title = "O Pequeno Gigante da Arena";
+                d.description = "Lutador mirim que nunca recusa um desafio. Soca, faz joinha e gira o bastão " +
+                                "até a arena inteira ficar tonta.";
+                d.vitality = 8; d.strength = 8; d.speed = 7; d.energy = 7;
+                d.abilities = new[]
+                {
+                    Ability("Orbe Dourada", "Bola de energia que quica de um inimigo para outro."),
+                    Ability("Giro do Bastão", "Roda o bastão em volta e joga todo mundo para longe."),
+                    Ability("Faísca Azul", "Do joinha sai um raio que salta entre os inimigos."),
+                };
+                d.transformations = new[]
+                {
+                    Form("Forma Base", 1), Form("Fôlego Dourado", 5),
+                    Form("Punho Radiante", 10), Form("Lenda do Bastão", 20),
+                };
+            });
+
+            BuildCharacter("Iris", new Color(0.55f, 0.85f, 1.00f), d =>
+            {
+                d.order = 3;
+                d.displayName = "IRIS";
+                d.title = "A Fúria das Neves";
+                d.description = "Caçadora das montanhas geladas que trocou a lança por um tacape de pedra. " +
+                                "Baixinha, emburrada e mais forte do que parece: cada pancada congela o chão.";
+                d.vitality = 7; d.strength = 9; d.speed = 7; d.energy = 7;
+                d.abilities = new[]
+                {
+                    Ability("Orbe de Gelo", "Floco de energia que estilhaça no alvo e espalha cristais."),
+                    Ability("Pancada Glacial", "Bate o tacape no chão: onda de gelo que empurra e deixa o chão congelado."),
+                    Ability("Nevasca", "Redemoinho de neve que gira em volta dela e corta quem chega perto."),
+                };
+                d.transformations = new[]
+                {
+                    Form("Forma Base", 1), Form("Geada Desperta", 5),
+                    Form("Coração de Inverno", 10), Form("Rainha da Nevasca", 20),
                 };
             });
 
@@ -157,6 +242,8 @@ namespace AuraSurvivors.EditorTools
         {
             var palette = JsonUtility.FromJson<Palette>(File.ReadAllText($"{ModelFolder}/{id}.materiais.json"));
             Shader shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Toon.shader");
+            Shader orbShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Orb.shader");
+            bool detailed = palette.materials.Any(m => !string.IsNullOrEmpty(m.texture));
 
             foreach (Renderer renderer in instance.GetComponentsInChildren<Renderer>())
             {
@@ -174,14 +261,34 @@ namespace AuraSurvivors.EditorTools
                         material = new Material(shader);
                         AssetDatabase.CreateAsset(material, path);
                     }
-                    material.shader = shader;
-                    material.SetColor("_BaseColor", Hex(entry.color));
-                    material.SetColor("_ShadeColor", Hex(entry.shade));
-                    material.SetColor("_EmissionColor", Hex(entry.emission));
-                    material.SetColor("_RimColor", aura * 0.45f);
-                    // Peças miúdas do rosto ficam sem contorno para não virarem manchas.
-                    bool small = entry.name == "olho" || entry.name == "iris" || entry.name == "boca" || entry.name == "sobrancelha";
-                    material.SetFloat("_OutlineWidth", small ? 0f : 0.007f);
+                    bool halo = entry.name == "halo_mao";
+                    if (halo || entry.name == "orbe_mao")
+                    {
+                        // A orbe na mão usa o mesmo brilho das orbes lançadas.
+                        material.shader = orbShader;
+                        material.SetColor("_Color", Hex(entry.color));
+                        material.SetFloat("_Halo", halo ? 1f : 0f);
+                        material.SetFloat("_DstBlend", (float)(halo ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+                    }
+                    else
+                    {
+                        material.shader = shader;
+                        material.SetColor("_BaseColor", Hex(entry.color));
+                        material.SetColor("_ShadeColor", Hex(entry.shade));
+                        material.SetColor("_EmissionColor", Hex(entry.emission));
+                        material.SetColor("_RimColor", string.IsNullOrEmpty(entry.rim) ? aura * 0.45f : Hex(entry.rim));
+                        material.SetColor("_GlossColor", string.IsNullOrEmpty(entry.gloss) ? Color.black : Hex(entry.gloss));
+                        material.SetTexture("_BaseMap", string.IsNullOrEmpty(entry.texture)
+                            ? null
+                            : AssetDatabase.LoadAssetAtPath<Texture2D>($"{ModelFolder}/{entry.texture}"));
+                        material.SetFloat("_VertexShade", detailed ? 1f : 0f);
+                        material.SetFloat("_SmoothOutline", detailed ? 1f : 0f);
+                        // Peças miúdas do rosto ficam sem contorno para não virarem manchas.
+                        bool small = entry.name == "olho" || entry.name == "iris" || entry.name == "boca" ||
+                                     entry.name == "sobrancelha";
+                        float width = entry.outline > 0f ? entry.outline : entry.outline < 0f || small ? 0f : 0.007f;
+                        material.SetFloat("_OutlineWidth", width);
+                    }
                     EditorUtility.SetDirty(material);
                     slots[i] = material;
                 }

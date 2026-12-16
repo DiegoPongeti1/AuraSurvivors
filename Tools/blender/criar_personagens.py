@@ -1,6 +1,6 @@
 """Modela, rigga e anima os personagens originais e exporta FBX para a Unity.
 
-Uso: blender --background --factory-startup --python criar_personagens.py -- <pasta_do_projeto> [pasta_previas]
+Uso: blender --background --factory-startup --python criar_personagens.py -- <pasta_do_projeto> [pasta_previas [nomes]]
 
 O personagem olha para -Y, Z é para cima e o lado esquerdo dele é +X.
 """
@@ -9,9 +9,13 @@ import math
 import os
 import sys
 
-import bmesh
 import bpy
 from mathutils import Euler, Quaternion, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bonk
+import previa_toon
+from malha import Malha, V, mistura
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 PROJETO = ARGS[0]
@@ -19,145 +23,48 @@ PREVIAS = ARGS[1] if len(ARGS) > 1 else None
 SAIDA = os.path.join(PROJETO, "Assets", "Models", "Characters")
 
 
-def V(x, y, z):
-    return Vector((x, y, z))
-
-
-class Malha:
-    """Acumula geometria, materiais e pesos; vira um único objeto no final."""
-
-    def __init__(self, materiais):
-        self.verts, self.faces, self.face_mat, self.pesos = [], [], [], []
-        self.materiais = materiais
-        self.indice = {m["name"]: i for i, m in enumerate(materiais)}
-
-    def _vert(self, pos, peso):
-        self.verts.append(pos)
-        self.pesos.append(peso)
-        return len(self.verts) - 1
-
-    def _face(self, ids, mat):
-        self.faces.append(ids)
-        self.face_mat.append(self.indice[mat])
-
-    def tubo(self, aneis, mat, seg=20):
-        """aneis: lista de (centro, raio_x, raio_y, pesos). Fecha as duas pontas."""
-        ids = []
-        for i, (c, rx, ry, peso) in enumerate(aneis):
-            d = (aneis[min(i + 1, len(aneis) - 1)][0] - aneis[max(i - 1, 0)][0]).normalized()
-            ref = V(1, 0, 0) if abs(d.x) < 0.9 else V(0, 0, 1)
-            u = (ref - d * ref.dot(d)).normalized()
-            v = d.cross(u).normalized()
-            anel = []
-            for s in range(seg):
-                a = 2 * math.pi * s / seg
-                anel.append(self._vert(c + u * math.cos(a) * rx + v * math.sin(a) * ry, peso))
-            ids.append(anel)
-        for a, b in zip(ids, ids[1:]):
-            for s in range(seg):
-                self._face([a[s], a[(s + 1) % seg], b[(s + 1) % seg], b[s]], mat)
-        for anel, ponta in ((ids[0], aneis[0]), (ids[-1], aneis[-1])):
-            centro = self._vert(ponta[0], ponta[3])
-            for s in range(seg):
-                self._face([anel[s], anel[(s + 1) % seg], centro], mat)
-
-    def elipsoide(self, centro, raios, mat, peso, rot=(0, 0, 0), expoente=1.0, seg=20, pilhas=14, molde=None):
-        """Superelipsoide: expoente < 1 deixa o volume mais quadrado (luvas, botas)."""
-        giro = Euler([math.radians(a) for a in rot]).to_quaternion()
-
-        def p(valor):
-            return math.copysign(abs(valor) ** expoente, valor)
-
-        grade = []
-        for i in range(1, pilhas):
-            lat = -math.pi / 2 + math.pi * i / pilhas
-            anel = []
-            for s in range(seg):
-                lon = 2 * math.pi * s / seg
-                local = V(p(math.cos(lat)) * p(math.cos(lon)) * raios[0],
-                          p(math.cos(lat)) * p(math.sin(lon)) * raios[1],
-                          p(math.sin(lat)) * raios[2])
-                if molde:
-                    local = molde(local)
-                anel.append(self._vert(centro + giro @ local, peso))
-            grade.append(anel)
-        for a, b in zip(grade, grade[1:]):
-            for s in range(seg):
-                self._face([a[s], a[(s + 1) % seg], b[(s + 1) % seg], b[s]], mat)
-        for anel, sinal in ((grade[0], -1), (grade[-1], 1)):
-            local = V(0, 0, sinal * raios[2])
-            if molde:
-                local = molde(local)
-            polo = self._vert(centro + giro @ local, peso)
-            for s in range(seg):
-                self._face([anel[s], anel[(s + 1) % seg], polo], mat)
-
-    def mecha(self, base, meio, ponta, raio, mat, peso, achatar=0.6, seg=10):
-        """Mecha de cabelo/barba: curva de Bézier que afina até a ponta."""
-        aneis = []
-        for i in range(7):
-            t = i / 6
-            c = base * (1 - t) ** 2 + meio * 2 * t * (1 - t) + ponta * t ** 2
-            r = max(raio * (1 - t ** 1.7), 0.004)
-            aneis.append((c, r, r * achatar, peso))
-        self.tubo(aneis, mat, seg)
-
-    def criar_objeto(self, nome):
-        malha = bpy.data.meshes.new(nome)
-        malha.from_pydata(self.verts, [], self.faces)
-        for m in self.materiais:
-            mat = bpy.data.materials.new(m["name"])
-            mat.diffuse_color = hex_rgba(m["color"])
-            malha.materials.append(mat)
-        malha.polygons.foreach_set("material_index", self.face_mat)
-
-        bm = bmesh.new()
-        bm.from_mesh(malha)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        bm.to_mesh(malha)
-        bm.free()
-        malha.polygons.foreach_set("use_smooth", [True] * len(malha.polygons))
-        malha.update()
-
-        obj = bpy.data.objects.new(nome, malha)
-        bpy.context.collection.objects.link(obj)
-        grupos = {}
-        for i, peso in enumerate(self.pesos):
-            for osso, w in peso.items():
-                if osso not in grupos:
-                    grupos[osso] = obj.vertex_groups.new(name=osso)
-                grupos[osso].add([i], w, "REPLACE")
-        return obj
-
-
-def hex_rgba(h):
-    def linear(c):
-        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-    return tuple(linear(int(h[i:i + 2], 16) / 255) for i in (1, 3, 5)) + (1.0,)
-
-
 # ---------------------------------------------------------------- esqueleto
+
+# Alturas e afastamentos das juntas do corpo adulto; um personagem pode trocar o que quiser.
+MEDIDAS = {
+    "quadril": 0.98, "coluna": 1.09, "peito": 1.27, "pescoco": 1.52, "cabeca": 1.62, "topo": 1.88,
+    "ombro_z": 1.45, "cotovelo_z": 1.18, "pulso_z": 0.92, "mao_z": 0.80,
+    "cotovelo_x": 0.11, "pulso_x": 0.19, "mao_x": 0.22,
+    "quadril_x": 0.12, "joelho_x": 0.14, "joelho_z": 0.54, "tornozelo_x": 0.16, "tornozelo_z": 0.11,
+    "pe_y": -0.17, "pe_z": 0.04,
+    "cabelo_de": (0, 0.10, 1.80), "cabelo_ate": (0, 0.24, 1.50),
+}
+
 
 def ossos(cfg):
     lx = cfg["ombro"]
+    d = dict(MEDIDAS, **cfg.get("medidas", {}))
     lista = [
         ("root", None, V(0, 0, 0), V(0, 0, 0.12)),
-        ("hips", "root", V(0, 0, 0.98), V(0, 0, 1.09)),
-        ("spine", "hips", V(0, 0, 1.09), V(0, 0, 1.27)),
-        ("chest", "spine", V(0, 0, 1.27), V(0, 0, 1.52)),
-        ("neck", "chest", V(0, 0, 1.52), V(0, 0, 1.62)),
-        ("head", "neck", V(0, 0, 1.62), V(0, 0, 1.88)),
-        ("hair", "head", V(0, 0.10, 1.80), V(0, 0.24, 1.50)),
+        ("hips", "root", V(0, 0, d["quadril"]), V(0, 0, d["coluna"])),
+        ("spine", "hips", V(0, 0, d["coluna"]), V(0, 0, d["peito"])),
+        ("chest", "spine", V(0, 0, d["peito"]), V(0, 0, d["pescoco"])),
+        ("neck", "chest", V(0, 0, d["pescoco"]), V(0, 0, d["cabeca"])),
+        ("head", "neck", V(0, 0, d["cabeca"]), V(0, 0, d["topo"])),
+        ("hair", "head", V(*d["cabelo_de"]), V(*d["cabelo_ate"])),
     ]
     for lado, s in (("L", 1), ("R", -1)):
+        ombro = V(s * lx, 0, d["ombro_z"])
+        cotovelo = V(s * (lx + d["cotovelo_x"]), 0, d["cotovelo_z"])
+        pulso = V(s * (lx + d["pulso_x"]), 0, d["pulso_z"])
+        quadril = V(s * d["quadril_x"], 0, d["quadril"])
+        joelho = V(s * d["joelho_x"], 0, d["joelho_z"])
+        tornozelo = V(s * d["tornozelo_x"], 0, d["tornozelo_z"])
         lista += [
-            ("upperarm." + lado, "chest", V(s * lx, 0, 1.45), V(s * (lx + 0.11), 0, 1.18)),
-            ("forearm." + lado, "upperarm." + lado, V(s * (lx + 0.11), 0, 1.18), V(s * (lx + 0.19), 0, 0.92)),
-            ("hand." + lado, "forearm." + lado, V(s * (lx + 0.19), 0, 0.92), V(s * (lx + 0.22), 0, 0.80)),
-            ("thigh." + lado, "hips", V(s * 0.12, 0, 0.98), V(s * 0.14, 0, 0.54)),
-            ("shin." + lado, "thigh." + lado, V(s * 0.14, 0, 0.54), V(s * 0.16, 0, 0.11)),
-            ("foot." + lado, "shin." + lado, V(s * 0.16, 0, 0.11), V(s * 0.16, -0.17, 0.04)),
+            ("upperarm." + lado, "chest", ombro, cotovelo),
+            ("forearm." + lado, "upperarm." + lado, cotovelo, pulso),
+            ("hand." + lado, "forearm." + lado, pulso, V(s * (lx + d["mao_x"]), 0, d["mao_z"])),
+            ("thigh." + lado, "hips", quadril, joelho),
+            ("shin." + lado, "thigh." + lado, joelho, tornozelo),
+            ("foot." + lado, "shin." + lado, tornozelo, V(s * d["tornozelo_x"], d["pe_y"], d["pe_z"])),
         ]
+    if "orbe" in cfg:
+        lista.append(("orbe", "hand.R", V(*cfg["orbe"]), V(*cfg["orbe"]) + V(0, 0, 0.06)))
     return lista
 
 
@@ -177,10 +84,6 @@ def criar_esqueleto(nome, cfg):
 
 
 # ---------------------------------------------------------------- corpo
-
-def mistura(a, b, t):
-    return {a: 1 - t, b: t}
-
 
 def corpo(m, cfg):
     g = cfg["grossura"]
@@ -412,15 +315,19 @@ GUARDA = {
 }
 
 
-def animacoes():
+def animacoes(cfg):
     g = GUARDA
     anim = {}
 
+    # Parado: a guarda (ou a pose própria do personagem) respirando.
+    parado = pose(g, cfg.get("parado"))
+    respiro = {"chest": (-4, 0, 0), "upperarm.L": (2, -3, 0), "upperarm.R": (2, 3, 0),
+               "hair": (5, 0, 0), "head": (2, 0, 0)}
+    cheio = {osso: [a + b for a, b in zip(parado.get(osso, (0, 0, 0)), delta)] for osso, delta in respiro.items()}
     anim["Idle"] = [
-        (1, pose(g, subir=-0.035)),
-        (30, pose(g, {"chest": (-1, 0, 0), "upperarm.L": (-16, -13, 0), "upperarm.R": (-6, 17, 0),
-                      "hair": (5, 0, 0), "head": (-3, 0, 0)}, subir=-0.020)),
-        (60, pose(g, subir=-0.035)),
+        (1, pose(parado, subir=-0.035)),
+        (30, pose(parado, cheio, subir=-0.020)),
+        (60, pose(parado, subir=-0.035)),
     ]
 
     def passada(amp, joelho, braco, inclinar, subir, quadros):
@@ -517,18 +424,25 @@ def animacoes():
     return anim
 
 
-def animar(esqueleto):
+def animar(esqueleto, cfg):
     esqueleto.animation_data_create()
     bases = {b.name: b.bone.matrix_local.to_quaternion() for b in esqueleto.pose.bones}
-    for nome, quadros in animacoes().items():
+    # Quem tem perna curta agacha e avança menos.
+    alcance = cfg.get("alcance", 1.0)
+    for nome, quadros in animacoes(cfg).items():
         acao = bpy.data.actions.new(nome)
         acao.use_fake_user = True
         esqueleto.animation_data.action = acao
         anteriores = {}
+        correcao = cfg.get("correcoes", {}).get(nome, {})
         for quadro, p in quadros:
+            # O primeiro e o último quadro ficam iguais à guarda, para emendar com as outras animações.
+            meio_da_acao = quadros[0][0] < quadro < quadros[-1][0]
             for osso in esqueleto.pose.bones:
                 base = bases[osso.name]
                 ang = p.get(osso.name, (0, 0, 0))
+                if meio_da_acao and osso.name in correcao:
+                    ang = [a + c for a, c in zip(ang, correcao[osso.name])]
                 mundo = Euler([math.radians(a) for a in ang], "XYZ").to_quaternion()
                 local = base.inverted() @ mundo @ base
                 if osso.name in anteriores:
@@ -538,11 +452,15 @@ def animar(esqueleto):
                 osso.rotation_quaternion = local
                 osso.keyframe_insert("rotation_quaternion", frame=quadro)
                 if osso.name == "hips":
-                    osso.location = base.inverted() @ Vector(p["_desloc"])
+                    osso.location = base.inverted() @ (Vector(p["_desloc"]) * alcance)
                     osso.keyframe_insert("location", frame=quadro)
+                if osso.name == "orbe":
+                    osso.scale = (1.0 if nome == "Idle" else 0.001,) * 3
+                    osso.keyframe_insert("scale", frame=quadro)
     for osso in esqueleto.pose.bones:
         osso.rotation_quaternion = Quaternion()
         osso.location = (0, 0, 0)
+        osso.scale = (1, 1, 1)
 
 
 # ---------------------------------------------------------------- personagens
@@ -573,52 +491,28 @@ PERSONAGENS = {
             mat("pedra", "#4b4754", "#5e567c"), mat("magma", "#ff7a18", "#ffffff", "#e0480a"),
         ],
     },
+    "Bonk": {"cfg": bonk.CFG, "construir": bonk.construir, "materiais": bonk.MATERIAIS},
 }
-
-
-def previa(nome, esqueleto, obj, pasta):
-    """Renderiza frente e três quartos para revisão do modelo."""
-    cena = bpy.context.scene
-    cena.render.engine = "BLENDER_WORKBENCH"
-    cena.display.shading.light = "STUDIO"
-    cena.display.shading.color_type = "MATERIAL"
-    cena.display.shading.show_object_outline = True
-    cena.render.resolution_x, cena.render.resolution_y = 600, 800
-    cena.render.film_transparent = False
-    camera = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-    camera.data.lens = 70
-    cena.collection.objects.link(camera)
-    cena.camera = camera
-    esqueleto.animation_data.action = bpy.data.actions["Idle"]
-    cena.frame_set(1)
-    for rotulo, graus, quadro, acao in (("frente", 0, 1, "Idle"), ("lado", 40, 1, "Idle"),
-                                        ("golpe", 55, 11, "Attack"), ("costas", 180, 1, "Idle")):
-        esqueleto.animation_data.action = bpy.data.actions[acao]
-        cena.frame_set(quadro)
-        a = math.radians(graus)
-        camera.location = V(math.sin(a) * 4.6, -math.cos(a) * 4.6, 1.15)
-        camera.rotation_euler = (V(0, 0, 1.02) - camera.location).to_track_quat("-Z", "Y").to_euler()
-        cena.render.filepath = os.path.join(pasta, f"{nome}_{rotulo}.png")
-        bpy.ops.render.render(write_still=True)
-    bpy.data.objects.remove(camera)
-
 
 def construir(nome, dados):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = 30
     cfg = dados["cfg"]
+    os.makedirs(SAIDA, exist_ok=True)
     malha = Malha(dados["materiais"])
-    corpo(malha, cfg)
-    dados["traje"](malha, cfg)
+    if "construir" in dados:
+        dados["construir"](malha, SAIDA)
+    else:
+        corpo(malha, cfg)
+        dados["traje"](malha, cfg)
 
     esqueleto = criar_esqueleto(nome + "Rig", cfg)
     obj = malha.criar_objeto(nome + "Mesh")
+    if "construir" in dados:
+        bonk.acabar(obj)
     obj.parent = esqueleto
     obj.modifiers.new("Esqueleto", "ARMATURE").object = esqueleto
-    animar(esqueleto)
-
-    if PREVIAS:
-        previa(nome, esqueleto, obj, PREVIAS)
+    animar(esqueleto, cfg)
 
     esqueleto.animation_data.action = None
     for osso in esqueleto.pose.bones:
@@ -626,13 +520,13 @@ def construir(nome, dados):
         osso.location = (0, 0, 0)
     esqueleto.scale = (cfg["escala"],) * 3
 
-    os.makedirs(SAIDA, exist_ok=True)
     bpy.ops.export_scene.fbx(
         filepath=os.path.join(SAIDA, nome + ".fbx"),
         object_types={"ARMATURE", "MESH"},
         apply_scale_options="FBX_SCALE_ALL",
         add_leaf_bones=False,
         mesh_smooth_type="FACE",
+        colors_type="LINEAR",
         bake_anim=True,
         bake_anim_use_all_actions=True,
         bake_anim_use_nla_strips=False,
@@ -642,6 +536,13 @@ def construir(nome, dados):
         json.dump({"materials": dados["materiais"]}, arquivo, indent=2)
     print(f"PERSONAGEM {nome}: {len(malha.verts)} vertices, {len(malha.faces)} faces")
 
+    # As prévias vêm depois da exportação porque trocam os materiais do objeto.
+    if PREVIAS:
+        previa_toon.renderizar(nome, esqueleto, obj, dados["materiais"], SAIDA, PREVIAS,
+                               cfg.get("previa", (4.6, 1.02)), cfg["escala"])
 
-for nome_personagem, dados_personagem in PERSONAGENS.items():
-    construir(nome_personagem, dados_personagem)
+
+# Um terceiro argumento ("Bonk" ou "Kael,Vargo") refaz só esses personagens.
+APENAS = ARGS[2].split(",") if len(ARGS) > 2 else list(PERSONAGENS)
+for nome_personagem in APENAS:
+    construir(nome_personagem, PERSONAGENS[nome_personagem])

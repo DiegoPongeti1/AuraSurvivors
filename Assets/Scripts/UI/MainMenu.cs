@@ -27,7 +27,22 @@ namespace AuraSurvivors.UI
             ("SAIR", "Fechar o jogo."),
         };
 
+        /// <summary>Os mapas da tela JOGAR: cena, nome, descrição e cor do cartão.</summary>
+        private static readonly (string scene, string label, string description, Color tint)[] Maps =
+        {
+            (GameSession.FireMap, "VALE DA BRASA",
+                "Ruínas de templo, lago sereno e o vulcão que desperta na última transformação.",
+                new Color(1f, 0.5f, 0.18f)),
+            (GameSession.SnowMap, "VALE DAS NEVES",
+                "Lago congelado, castelo de gelo, caverna de cristal e a vila enfeitada para o Natal.",
+                new Color(0.5f, 0.85f, 1f)),
+        };
+
+        public const string MapKey = "mapa_escolhido";
+
         private readonly List<Button> _buttons = new List<Button>();
+        private readonly List<Button> _mapButtons = new List<Button>();
+        private GameObject _mapPanel;
         private CanvasGroup _rootGroup;
         private CanvasGroup _menuGroup;
         private MenuAmbience _ambience;
@@ -41,6 +56,9 @@ namespace AuraSurvivors.UI
         private int _openedFrom;
 
         public IReadOnlyList<Button> Buttons => _buttons;
+        public IReadOnlyList<Button> MapButtons => _mapButtons;
+        public Button MapBackButton { get; private set; }
+        public bool MapsOpen => _mapPanel != null && _mapPanel.activeSelf;
         public Button BackButton { get; private set; }
         public bool PanelOpen => _panel != null && _panel.activeSelf;
         public CharacterSelectScreen Selection { get; private set; }
@@ -87,7 +105,7 @@ namespace AuraSurvivors.UI
             var events = EventSystem.current;
             if (events != null && events.currentSelectedGameObject == null)
                 Select(SettingsOpen ? Settings.CurrentTab : SelectionOpen ? Selection.SelectedCharacterButton
-                    : PanelOpen ? BackButton : _buttons[_openedFrom]);
+                    : PanelOpen ? BackButton : MapsOpen ? _mapButtons[ChosenMap()] : _buttons[_openedFrom]);
         }
 
         private void Press(int index)
@@ -101,7 +119,7 @@ namespace AuraSurvivors.UI
             _openedFrom = index;
             if (index == 0)
             {
-                SceneManager.LoadScene(GameSession.MapScene);
+                OpenMaps();
                 return;
             }
             if (index == 1)
@@ -131,6 +149,39 @@ namespace AuraSurvivors.UI
             _menuGroup.interactable = true;
             _menuGroup.blocksRaycasts = true;
             Select(_buttons[_openedFrom]);
+        }
+
+        private static int ChosenMap()
+        {
+            string saved = PlayerPrefs.GetString(MapKey, GameSession.FireMap);
+            for (int i = 0; i < Maps.Length; i++)
+                if (Maps[i].scene == saved) return i;
+            return 0;
+        }
+
+        private void OpenMaps()
+        {
+            _mapPanel.SetActive(true);
+            _menuGroup.interactable = false;
+            _menuGroup.blocksRaycasts = false;
+            Select(_mapButtons[ChosenMap()]);
+        }
+
+        public void CloseMaps()
+        {
+            if (!MapsOpen) return;
+            _mapPanel.SetActive(false);
+            _menuGroup.interactable = true;
+            _menuGroup.blocksRaycasts = true;
+            Select(_buttons[_openedFrom]);
+        }
+
+        private static void Play(int map)
+        {
+            GameSession.MapScene = Maps[map].scene;
+            PlayerPrefs.SetString(MapKey, Maps[map].scene);
+            PlayerPrefs.Save();
+            SceneManager.LoadScene(Maps[map].scene);
         }
 
         private void OpenSelection()
@@ -175,6 +226,7 @@ namespace AuraSurvivors.UI
         {
             if (SettingsOpen) Settings.Close();
             else if (SelectionOpen) CloseSelection();
+            else if (MapsOpen) CloseMaps();
             else ClosePanel();
         }
 
@@ -206,6 +258,7 @@ namespace AuraSurvivors.UI
             BuildButtons(root);
             BuildFooter(root);
             BuildPanel(root);
+            BuildMapPanel(root);
 
             Selection = UiFactory.Rect("Selecao", root).Stretch().gameObject.AddComponent<CharacterSelectScreen>();
             Selection.Build(_ambience, CloseSelection);
@@ -273,6 +326,61 @@ namespace AuraSurvivors.UI
             var help = UiFactory.Label("Ajuda", root, "Mouse ou setas para navegar  •  Enter confirma  •  Esc volta",
                 20, new Color(1f, 1f, 1f, 0.6f), TextAnchor.LowerLeft);
             help.rectTransform.Place(left, left, new Vector2(36f, 26f), new Vector2(900f, 30f));
+        }
+
+        private void BuildMapPanel(RectTransform root)
+        {
+            var veil = UiFactory.Image("Mapas", root, null, new Color(0.01f, 0.01f, 0.04f, 0.84f), true);
+            veil.rectTransform.Stretch();
+            _mapPanel = veil.gameObject;
+
+            var middle = new Vector2(0.5f, 0.5f);
+            var box = UiFactory.Image("CaixaMapas", veil.transform, null, new Color(0.08f, 0.07f, 0.16f, 0.96f));
+            box.rectTransform.Place(middle, middle, Vector2.zero, new Vector2(1240f, 600f));
+            var title = UiFactory.Label("TituloMapas", box.transform, "ESCOLHA O MAPA", 46, Color.white,
+                TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            title.rectTransform.Place(middle, middle, new Vector2(0f, 240f), new Vector2(1000f, 70f));
+
+            Sprite shape = ProceduralArt.Slanted(520, 64, 22);
+            for (int i = 0; i < Maps.Length; i++)
+            {
+                int map = i;
+                float x = (i - (Maps.Length - 1) * 0.5f) * 580f;
+                Color tint = Maps[i].tint;
+
+                var card = UiFactory.Image("Cartao_" + Maps[i].scene, box.transform, null,
+                    new Color(tint.r * 0.22f, tint.g * 0.22f, tint.b * 0.26f, 0.95f));
+                card.rectTransform.Place(middle, middle, new Vector2(x, 40f), new Vector2(540f, 260f));
+                var stripe = UiFactory.Image("Faixa", card.transform, null, tint);
+                stripe.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(540f, 8f));
+                var name = UiFactory.Label("Nome", card.transform, Maps[i].label, 40, tint, TextAnchor.MiddleCenter,
+                    FontStyle.BoldAndItalic);
+                name.rectTransform.Place(middle, middle, new Vector2(0f, 70f), new Vector2(500f, 60f));
+                var about = UiFactory.Label("Sobre", card.transform, Maps[i].description, 24,
+                    new Color(0.86f, 0.86f, 0.94f), TextAnchor.MiddleCenter);
+                about.rectTransform.Place(middle, middle, new Vector2(0f, -30f), new Vector2(480f, 120f));
+
+                Button button = MenuButtonFactory.Create(box.transform, "JOGAR AQUI", shape, new Vector2(520f, 66f),
+                    middle, new Vector2(x - 260f, -120f), _ambience);
+                button.name = Maps[i].scene;
+                button.onClick.AddListener(() => Play(map));
+                _mapButtons.Add(button);
+            }
+
+            MapBackButton = MenuButtonFactory.Create(box.transform, "VOLTAR", ProceduralArt.Slanted(300, 64, 22),
+                new Vector2(300f, 66f), middle, new Vector2(-150f, -205f), _ambience);
+            MapBackButton.onClick.AddListener(CloseMaps);
+
+            for (int i = 0; i < _mapButtons.Count; i++)
+                _mapButtons[i].navigation = new Navigation
+                {
+                    mode = Navigation.Mode.Explicit,
+                    selectOnLeft = _mapButtons[(i + _mapButtons.Count - 1) % _mapButtons.Count],
+                    selectOnRight = _mapButtons[(i + 1) % _mapButtons.Count],
+                    selectOnDown = MapBackButton
+                };
+            MapBackButton.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = _mapButtons[0] };
+            _mapPanel.SetActive(false);
         }
 
         private void BuildPanel(RectTransform root)
