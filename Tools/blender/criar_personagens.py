@@ -421,6 +421,9 @@ def animacoes(cfg):
                          (36, pose(g, explosao, subir=-0.03))]
     anim["Transform"] += [(36 + 4 * i, pose(g, tremor if i % 2 else explosao, subir=-0.03)) for i in range(1, 8)]
     anim["Transform"] += [(78, pose(g, subir=-0.035))]
+    # Animações próprias do personagem (ex.: a onda de energia do Bonk).
+    for nome, criar in cfg.get("extras", {}).items():
+        anim[nome] = criar(pose, g)
     return anim
 
 

@@ -79,7 +79,7 @@ namespace AuraSurvivors.Combat
             if (characterId == "Kael")
                 return slot == 0 ? new ThunderOrb() : slot == 1 ? (Weapon)new LightningStep() : new SkyFury();
             if (characterId == "Bonk")
-                return slot == 0 ? new GoldenOrb() : slot == 1 ? (Weapon)new StaffSpin() : new BlueSpark();
+                return slot == 0 ? new GoldenOrb() : slot == 1 ? (Weapon)new StaffSpin() : new SkyWave();
             if (characterId == "Iris")
                 return slot == 0 ? new IceOrb() : slot == 1 ? (Weapon)new GlacialSmash() : new Blizzard();
             return slot == 0 ? new MagmaOrb() : slot == 1 ? (Weapon)new MagmaSpurt() : new IgneousShell();
@@ -339,35 +339,137 @@ namespace AuraSurvivors.Combat
         }
     }
 
-    /// <summary>Do joinha sai um raio azul que salta de inimigo em inimigo.</summary>
-    public sealed class BlueSpark : Weapon
+    /// <summary>
+    /// Onda Celeste: o Bonk vira para o inimigo mais perto, junta as mãos ao lado do quadril e carrega
+    /// uma esfera de energia; depois empurra as mãos para a frente e solta um feixe azul que atravessa
+    /// tudo no caminho, batendo várias vezes e empurrando para longe. Ele fica parado enquanto isso.
+    /// O tempo segue a animação "Wave" (carga até o quadro 37 de 80, feixe até o 72).
+    /// </summary>
+    public sealed class SkyWave : Weapon
     {
-        private readonly List<Enemy> _struck = new List<Enemy>();
+        private const float FireFrame = 37f / 80f, EndFrame = 72f / 80f;
 
-        protected override float Interval => 3.3f - 0.22f * Level;
+        private readonly HashSet<Enemy> _struck = new HashSet<Enemy>();
+        private Transform _handLeft, _handRight;
+        private Enemy _target;
+        private Vector3 _direction;
+        private float _time = -1f, _duration, _fireAt, _endAt, _hitWait;
+        private bool _fired;
+
+        /// <summary>Em que parte está agora (o autoteste fotografa cada uma).</summary>
+        public bool Charging => _time >= 0f && !_fired;
+        public bool Firing => _time >= 0f && _fired && _time < _endAt;
+        public int Struck { get; private set; }
+
+        protected override float Interval => 7.2f - 0.45f * Level;
+        private float Reach => (15f + 1.6f * Level) * Battle.Hero.Area;
+        private float Radius => (0.55f + 0.06f * Level) * Mathf.Sqrt(Battle.Hero.Area);
 
         protected override bool Fire()
         {
-            Enemy next = Battle.Horde.Nearest(Battle.Player.position, 12f);
-            if (next == null) return false;
+            if (Battle.Controller.Busy) return false;
+            Enemy target = Battle.Horde.Nearest(Battle.Player.position, 13f);
+            if (target == null) return false;
+
+            _target = target;
+            _duration = Battle.Controller.ClipLength("Wave");
+            string state = "Wave";
+            if (_duration <= 0f) { _duration = 2.4f; state = "Special"; }
+            _fireAt = _duration * FireFrame;
+            _endAt = _duration * EndFrame;
+            _time = 0f;
+            _fired = false;
+            Battle.Controller.Perform(state, _duration);
+            GameAudio.Character("Bonk", "faisca", 0.45f, 0.4f);
+            return true;
+        }
+
+        public override void Tick(float deltaTime)
+        {
+            if (_time < 0f) { base.Tick(deltaTime); return; }
+            _time += deltaTime;
+            EnergyWave wave = Battle.Vfx.Wave;
+            Vector3 hands = Hands();
+
+            if (_time < _fireAt)
+            {
+                // Vira para o alvo enquanto carrega.
+                if (_target != null && _target.Alive)
+                {
+                    Vector3 to = _target.Position - Battle.Player.position;
+                    to.y = 0f;
+                    if (to.sqrMagnitude > 0.01f)
+                        Battle.Player.rotation = Quaternion.RotateTowards(Battle.Player.rotation,
+                            Quaternion.LookRotation(to), 420f * deltaTime);
+                }
+                wave.Charge(hands, _time / _fireAt, Radius);
+                return;
+            }
+
+            if (!_fired)
+            {
+                _fired = true;
+                _direction = Battle.Player.forward;
+                _direction.y = 0f;
+                _direction.Normalize();
+                _hitWait = 0f;
+                GameAudio.Character("Bonk", "especial", 0.8f, 3f);
+                Battle.Vfx.Ring(Battle.Player.position, 2.2f, new Color(0.45f, 0.75f, 1f));
+            }
+
+            if (_time < _duration)
+            {
+                float grow = Mathf.Clamp01((_time - _fireAt) / 0.18f);
+                float fade = _time < _endAt ? 1f : 1f - Mathf.Clamp01((_time - _endAt) / Mathf.Max(0.05f, _duration - _endAt));
+                wave.Beam(hands, _direction, Reach, Radius, grow, fade);
+                if (_time < _endAt) Damage(hands, grow);
+                return;
+            }
+
+            wave.Hide();
+            _time = -1f;
+        }
+
+        private void Damage(Vector3 origin, float grow)
+        {
+            _hitWait -= Time.deltaTime;
+            if (_hitWait > 0f) return;
+            _hitWait = 0.14f;
 
             _struck.Clear();
-            Vector3 from = Battle.Chest;
-            var blue = new Color(0.3f, 0.65f, 1f);
-            for (int i = 0; i < 3 + Level && next != null; i++)
+            float reach = Reach * grow, radius = Radius + 0.35f;
+            Vector3 start = origin;
+            start.y = Battle.Player.position.y;
+            for (float d = 0f; d <= reach; d += radius)
             {
-                _struck.Add(next);
-                Vector3 point = next.Position;
-                Vector3 hit = point + Vector3.up * 0.7f;
-                Battle.Vfx.Lightning(from, hit, blue, 0.55f);
-                Battle.Vfx.Sparks(hit, new Color(0.65f, 0.85f, 1f), 8, 5f);
-                Battle.Horde.Hit(next, (17f + 6f * Level) * Battle.Power * Battle.Hero.Area, Vector3.zero);
-                from = hit;
-                next = Battle.Horde.Nearest(point, 7f, _struck);
+                Battle.Horde.InRadius(start + _direction * d, radius, Battle.Targets);
+                foreach (Enemy enemy in Battle.Targets) _struck.Add(enemy);
             }
-            GameAudio.Character("Bonk", "faisca", 0.65f, 0.3f);
-            GameAudio.Character("Bonk", "especial", 0.7f, 3f);
-            return true;
+            float damage = (9f + 3.2f * Level) * Battle.Power;
+            foreach (Enemy enemy in _struck)
+            {
+                Battle.Horde.Hit(enemy, damage, _direction * 3.5f);
+                Struck++;
+            }
+            if (_struck.Count > 0) Battle.Vfx.Sparks(origin + _direction * reach, new Color(0.65f, 0.88f, 1f), 6, 6f);
+        }
+
+        /// <summary>Entre as mãos (os ossos hand.L e hand.R); sem ossos, na frente do peito.</summary>
+        private Vector3 Hands()
+        {
+            if (_handLeft == null || _handRight == null || !_handLeft.gameObject.activeInHierarchy)
+            {
+                _handLeft = _handRight = null;
+                foreach (Transform bone in Battle.Player.GetComponentsInChildren<Transform>(false))
+                {
+                    if (bone.name.EndsWith("hand.L")) _handLeft = bone;
+                    else if (bone.name.EndsWith("hand.R")) _handRight = bone;
+                }
+            }
+            if (_handLeft == null || _handRight == null) return Battle.Chest + Battle.Player.forward * 0.5f;
+            // O osso da mão fica no pulso; a esfera fica um palmo adiante, entre as palmas.
+            Vector3 middle = (_handLeft.position + _handRight.position) * 0.5f;
+            return middle + Battle.Player.forward * 0.16f;
         }
     }
 }

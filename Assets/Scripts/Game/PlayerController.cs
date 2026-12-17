@@ -55,6 +55,15 @@ namespace AuraSurvivors.Game
             _animator.CrossFadeInFixedTime(state, 0.1f, 0);
         }
 
+        /// <summary>Duração da animação (0 se o personagem não tem esse clipe).</summary>
+        public float ClipLength(string state)
+        {
+            if (_animator == null || _animator.runtimeAnimatorController == null) return 0f;
+            foreach (AnimationClip clip in _animator.runtimeAnimatorController.animationClips)
+                if (clip.name == state) return clip.length;
+            return 0f;
+        }
+
         public void Init(Animator animator, CharacterDefinition character)
         {
             _animator = animator;

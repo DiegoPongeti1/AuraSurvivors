@@ -37,6 +37,10 @@ namespace AuraSurvivors.Combat
         private CombatAssets _assets;
         private ArenaGround _ground;
         private ParticleSystem _sparks;
+        private EnergyWave _wave;
+
+        /// <summary>O visual da Onda Celeste (criado no primeiro uso).</summary>
+        public EnergyWave Wave => _wave != null ? _wave : (_wave = EnergyWave.Create(transform, _assets.beam != null ? _assets.beam : _assets.glow));
 
         public void Init(CombatAssets assets, ArenaGround ground)
         {

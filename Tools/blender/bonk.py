@@ -8,7 +8,7 @@ import os
 
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 from malha import Malha, V, esculpir, hex_rgba, mistura
@@ -44,6 +44,57 @@ def pose_parada():
             "thigh.R": (3, 13, 0), "shin.R": (9, 0, 0), "foot.R": (-11, -13, 0)}
 
 
+def onda(pose, g):
+    """Onda de energia: gira o tronco e junta as mãos em concha ao lado do quadril direito, carrega,
+    e empurra os dois braços para a frente, palmas juntas, segurando o feixe (tremendo) até soltar.
+    Quadros (30 por segundo): carga até 34, disparo em 38, feixe até 70, volta à guarda em 80.
+    As direções dos braços são no espaço do personagem (frente -Y, esquerda +X, cima +Z)."""
+    def rot(*angs):
+        q = Euler((0, 0, 0)).to_quaternion()
+        for a in angs:
+            q = q @ Euler([math.radians(x) for x in a], "XYZ").to_quaternion()
+        return q
+
+    def braco(lado, cima, ante, mao=None, pai=None):
+        s = 1 if lado == "L" else -1
+        sup, giro = angulos((s * 0.085, 0, -0.17), cima, pai=pai)
+        ant, giro2 = angulos((s * 0.06, 0, -0.17), ante, pai=giro)
+        pose_ = {"upperarm." + lado: sup, "forearm." + lado: ant}
+        if mao:
+            pose_["hand." + lado] = angulos((s * 0.02, 0, -0.115), mao, pai=giro2)[0]
+        return pose_
+
+    pernas = {"thigh.L": (-34, -22, 0), "shin.L": (52, 0, 0), "foot.L": (-14, 0, 0),
+              "thigh.R": (14, 24, 0), "shin.R": (40, 0, 0), "foot.R": (-30, 0, 0)}
+
+    # Carga: tronco virado para a direita (ombro direito para trás), mãos em concha no quadril direito.
+    tronco = {"spine": (8, 0, -24), "chest": (6, 0, -22), "head": (-8, 0, 48), "hair": (10, 0, 0)}
+    peito = rot(tronco["spine"], tronco["chest"])
+    carga = dict(pernas, **tronco)
+    carga.update(braco("R", (-0.25, 0.25, -0.93), (-0.28, -0.68, -0.68), (0.30, -0.55, -0.40), peito))
+    carga.update(braco("L", (-0.45, 0.05, -0.89), (-0.83, 0.33, -0.45), (-0.35, 0.70, -0.30), peito))
+    aperto = dict(carga, chest=(8, 0, -26), head=(-10, 0, 52), hair=(16, 0, 0))
+
+    # Disparo: inclina para a frente e estica os dois braços, palmas juntas e viradas para a frente.
+    tronco = {"spine": (12, 0, 0), "chest": (6, 0, 0), "head": (-16, 0, 0), "hair": (30, 0, 0)}
+    peito = rot(tronco["spine"], tronco["chest"])
+    disparo = dict(pernas, **tronco)
+    disparo.update({"thigh.L": (-46, -14, 0), "shin.L": (54, 0, 0), "thigh.R": (30, 18, 0), "shin.R": (20, 0, 0)})
+    disparo.update(braco("R", (0.36, -0.91, -0.20), (0.22, -0.97, -0.08), (0.10, -0.25, 0.96), peito))
+    disparo.update(braco("L", (-0.36, -0.91, -0.20), (-0.22, -0.97, -0.08), (-0.10, -0.25, 0.96), peito))
+    treme = dict(disparo, chest=(8, 0, 3), head=(-18, 0, 2), hair=(36, 0, 4))
+
+    quadros = [
+        (1, pose(g, subir=-0.035)),
+        (12, pose(g, carga, subir=-0.14)),
+        (34, pose(g, aperto, subir=-0.16)),
+        (38, pose(g, disparo, subir=-0.13, frente=0.10)),
+    ]
+    quadros += [(38 + 4 * i, pose(g, treme if i % 2 else disparo, subir=-0.13, frente=0.10)) for i in range(1, 9)]
+    quadros += [(80, pose(g, subir=-0.035))]
+    return quadros
+
+
 CFG = {
     "ombro": 0.170, "escala": 1.08, "alcance": 0.65, "previa": (3.9, 0.87),
     "medidas": {
@@ -59,6 +110,7 @@ CFG = {
     "parado": pose_parada(),
     # Cabeça grande não pode tombar tanto quanto a dos adultos.
     "correcoes": {"Hurt": {"head": (20, 0, -6), "chest": (6, 0, 0)}, "Transform": {"head": (-9, 0, 0)}},
+    "extras": {"Wave": onda},
 }
 
 def mat(nome, cor, sombra="#8a7ba8", emissao="#000000", brilho="#000000", contorno=0.0, textura="",

@@ -668,6 +668,23 @@ namespace AuraSurvivors.UI
                 yield return Capture($"neve_lugar{++index}.png");
             }
 
+            // Pegadas: anda na neve e depois olha para trás, para o rastro.
+            int printsBefore = SnowTrails.Stamped;
+            Vector3 walkFrom = OpenSnow();
+            Log($"pegadas: caminhada sai de {walkFrom}");
+            yield return Place(session.Player, walkFrom, 0f);
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Hold(Key.W, 2.2f, () => { });
+            yield return new WaitForSecondsRealtime(0.3f);
+            Vector3 walkedTo = session.Player.transform.position;
+            Check(SnowTrails.Stamped - printsBefore >= 4, $"a personagem deixa pegadas na neve ({SnowTrails.Stamped - printsBefore})");
+            var trails = FindFirstObjectByType<SnowTrails>();
+            Log(trails != null ? $"pegadas: {trails.Describe()} | jogador em {walkedTo}" : "pegadas: componente não achado");
+            // Ao lado do começo do rastro, olhando ao longo dele (de trás o corpo dela tapa as pegadas).
+            yield return Place(session.Player, walkFrom + Vector3.right * 1.6f - Vector3.forward * 2.5f, -6f);
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capture("neve_pegadas.png");
+
             yield return Place(session.Player, new Vector3(0f, 0f, 0f));
             session.Combat.Horde.SpawningEnabled = true;
             yield return Fight(session, 6f);
@@ -721,6 +738,7 @@ namespace AuraSurvivors.UI
                 yield return Capture($"iris_forma{form}.png");
                 while (session.Player.Busy) yield return null;
             }
+            CheckGolden(session, "Iris");
         }
 
         private IEnumerator TestBonk(GameSession session)
@@ -749,6 +767,28 @@ namespace AuraSurvivors.UI
             foreach (string action in new[] { "ataque", "orbe", "estouro", "especial", "bastao", "faisca" })
                 Check(GameAudio.Count("Bonk_" + action) > 0, "Bonk emite o som de " + action);
 
+            // Onda Celeste: fotografa a carga e o feixe, e confere que o feixe acerta.
+            var wave = session.Combat.Weapon(2) as SkyWave;
+            Check(wave != null, "o especial do Bonk é a Onda Celeste");
+            if (wave != null)
+            {
+                session.Combat.Horde.Clear();
+                // Inimigos só à frente: o feixe sai para longe da câmera.
+                Transform bonk = session.Player.transform;
+                for (int i = 0; i < 14; i++)
+                    session.Combat.Horde.Spawn(session.Combat.Horde.Type("Cinzento"),
+                        bonk.position + bonk.forward * (7f + i * 0.6f) + bonk.right * ((i % 5) - 2f) * 0.9f);
+                for (float time = 0f; time < 10f && !wave.Charging; time += Time.unscaledDeltaTime) yield return null;
+                Check(wave.Charging, "o Bonk carrega a Onda Celeste");
+                yield return new WaitForSecondsRealtime(0.75f);
+                yield return Capture("bonk_onda_carga.png");
+                for (float time = 0f; time < 4f && !wave.Firing; time += Time.unscaledDeltaTime) yield return null;
+                yield return new WaitForSecondsRealtime(0.35f);
+                yield return Capture("bonk_onda.png");
+                for (float time = 0f; time < 3f && wave.Firing; time += Time.unscaledDeltaTime) yield return null;
+                Check(wave.Struck > 0, $"a Onda Celeste acerta os inimigos ({wave.Struck} golpes)");
+            }
+
             session.Combat.Horde.Clear();
             for (int form = 1; form <= session.Transformation.LastForm; form++)
             {
@@ -757,6 +797,18 @@ namespace AuraSurvivors.UI
                 yield return Capture($"bonk_forma{form}.png");
                 while (session.Player.Busy) yield return null;
             }
+            CheckGolden(session, "Bonk");
+        }
+
+        /// <summary>Bonk e Iris transformados: cabelo dourado, raios em volta e aura de chamas.</summary>
+        private void CheckGolden(GameSession session, string who)
+        {
+            SuperForm super = session.Transformation.Super;
+            Check(super != null, who + " tem a forma dourada");
+            if (super == null) return;
+            Check(super.HairParts > 0, $"{who}: acha o cabelo ({super.HairParts} parte(s))");
+            Check(super.HairAmount > 0.95f, $"{who}: cabelo dourado na última forma ({super.HairAmount:0.00})");
+            Check(super.ArcsShown > 3, $"{who}: raios saindo em volta ({super.ArcsShown})");
         }
 
         private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
@@ -764,6 +816,30 @@ namespace AuraSurvivors.UI
         /// <summary>Ângulo entre a direção da câmera e a do personagem.</summary>
         private static float CameraOffset(GameSession session, Transform body) =>
             Mathf.Abs(Mathf.DeltaAngle(session.Camera.transform.eulerAngles.y, body.eulerAngles.y));
+
+        /// <summary>Um trecho de neve aberto (nada num corredor de 4 x 16 m para o norte), fora do lago.</summary>
+        private static Vector3 OpenSnow()
+        {
+            for (float radius = 40f; radius <= 90f; radius += 6f)
+                for (float angle = 0f; angle < 360f; angle += 15f)
+                {
+                    Vector3 at = Quaternion.Euler(0f, angle, 0f) * Vector3.forward * radius;
+                    bool clear = true;
+                    for (float z = -3f; z <= 19f && clear; z += 2f)
+                    {
+                        Vector3 probe = at + Vector3.forward * z;
+                        if (!Physics.Raycast(probe + Vector3.up * 60f, Vector3.down, out RaycastHit hit, 120f, ~(1 << 2),
+                                QueryTriggerInteraction.Ignore) || hit.collider.name != "Terreno" || hit.point.y < 0.3f)
+                            clear = false;
+                        else
+                            foreach (Collider near in Physics.OverlapSphere(hit.point + Vector3.up * 1.5f, 3f, ~(1 << 2),
+                                         QueryTriggerInteraction.Ignore))
+                                if (near.name != "Terreno") { clear = false; break; }
+                    }
+                    if (clear) return at;
+                }
+            return new Vector3(42f, 0f, -28f);
+        }
 
         /// <summary>Coloca o jogador sobre o terreno no ponto pedido e espera assentar.</summary>
         private IEnumerator Place(PlayerController player, Vector3 position, float yaw = 0f)

@@ -14,6 +14,10 @@ Shader "AuraSurvivors/Toon"
         _OutlineWidth ("Espessura do contorno", Float) = 0.006
         _VertexShade ("Sombra das dobras (vermelho do vertice)", Float) = 0
         _SmoothOutline ("Contorno pelas tangentes", Float) = 0
+        _Recolor ("Recolorir (cabelo dourado)", Range(0,1)) = 0
+        _RecolorTint ("Cor nova", Color) = (1,0.86,0.25,1)
+        _RecolorShade ("Sombra da cor nova", Color) = (0.95,0.60,0.28,1)
+        _RecolorGlow ("Brilho da cor nova", Color) = (0.30,0.20,0.02,1)
     }
     SubShader
     {
@@ -33,6 +37,10 @@ Shader "AuraSurvivors/Toon"
             float _OutlineWidth;
             float _VertexShade;
             float _SmoothOutline;
+            float _Recolor;
+            float4 _RecolorTint;
+            float4 _RecolorShade;
+            float4 _RecolorGlow;
         CBUFFER_END
         float _Eruption; // global: escurece junto com o vale, mas menos
 
@@ -87,9 +95,14 @@ Shader "AuraSurvivors/Toon"
                 float lit = smoothstep(-0.02, 0.06, facing);
 
                 float3 base = _BaseColor.rgb * SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb;
-                float3 color = base * lerp(_ShadeColor.rgb, float3(1,1,1), lit);
+                // Transformação: troca a cor mantendo o desenho dos fios (pela luminância da textura).
+                float luma = dot(base, float3(0.299, 0.587, 0.114));
+                float strands = saturate(0.55 + (luma - 0.45) * 1.1);
+                base = lerp(base, _RecolorTint.rgb * strands, _Recolor);
+                float3 shade = lerp(_ShadeColor.rgb, _RecolorShade.rgb, _Recolor);
+                float3 color = base * lerp(shade, float3(1,1,1), lit);
                 color += base * smoothstep(0.78, 0.86, facing) * 0.18;
-                color = lerp(color, base * _ShadeColor.rgb * 0.85, saturate(input.fold));
+                color = lerp(color, base * shade * 0.85, saturate(input.fold));
 
                 float3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 float rim = smoothstep(0.58, 0.72, 1.0 - saturate(dot(normal, view)));
@@ -98,6 +111,7 @@ Shader "AuraSurvivors/Toon"
                 color += _GlossColor.rgb * smoothstep(0.93, 0.97, dot(normal, halfway)) * lit;
                 color *= lerp(float3(1,1,1), float3(0.70, 0.52, 0.55), _Eruption);
                 color += _EmissionColor.rgb;
+                color += _RecolorGlow.rgb * _Recolor * (0.8 + 0.2 * sin(_Time.y * 9.0));
                 return half4(color, 1);
             }
             ENDHLSL

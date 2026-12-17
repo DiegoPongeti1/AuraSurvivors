@@ -673,8 +673,8 @@
     },
     {
       "name": "pedra_castelo",
-      "color": "#8794a8",
-      "shade": "#4a5680",
+      "color": "#9ba7ba",
+      "shade": "#6c79a4",
       "emission": "#000000",
       "gloss": 0.0,
       "wind": 0.0,

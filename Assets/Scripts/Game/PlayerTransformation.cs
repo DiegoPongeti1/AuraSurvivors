@@ -13,7 +13,7 @@ namespace AuraSurvivors.Game
     [Serializable]
     public sealed class TransformationAssets
     {
-        public Material crack, aura, rock;
+        public Material crack, aura, rock, bolt;
     }
 
     /// <summary>
@@ -24,11 +24,15 @@ namespace AuraSurvivors.Game
     public sealed class PlayerTransformation : MonoBehaviour
     {
         private static readonly float[] AuraRate = { 0f, 22f, 50f, 100f };
+        /// <summary>Quem fica de cabelo dourado, com raios e aura de chamas ao se transformar.</summary>
+        private static readonly string[] Golden = { "Bonk", "Iris" };
+        private static readonly Color GoldAura = new Color(1f, 0.84f, 0.3f);
 
         private CharacterDefinition _character;
         private PlayerController _player;
         private GroundCracks _cracks;
         private ParticleSystem _aura;
+        private SuperForm _super;
         private InputAction _transform;
         private Vector3 _lastPosition;
         private float _walked, _airTime, _duration;
@@ -38,6 +42,8 @@ namespace AuraSurvivors.Game
         public int LastForm => _character.transformations.Length - 1;
         public string FormName => _character.transformations[Form].name;
         public int CracksMade => _cracks.Total;
+        /// <summary>Forma dourada (só Bonk e Iris); nula nos outros.</summary>
+        public SuperForm Super => _super;
         public event Action Changed;
 
         public void Init(CharacterDefinition character, PlayerController player, Animator animator,
@@ -52,6 +58,13 @@ namespace AuraSurvivors.Game
             _cracks = new GameObject("Rachaduras").AddComponent<GroundCracks>();
             _cracks.Init(assets.crack, assets.rock, character.auraColor);
             _aura = CreateAura(assets.aura);
+            if (Array.IndexOf(Golden, character.id) >= 0)
+            {
+                _super = gameObject.AddComponent<SuperForm>();
+                _super.Init(assets.bolt != null ? assets.bolt : assets.aura, assets.aura);
+                var main = _aura.main;
+                main.startColor = GoldAura;
+            }
             _lastPosition = transform.position;
         }
 
@@ -84,6 +97,7 @@ namespace AuraSurvivors.Game
         {
             Form = (Form + 1) % _character.transformations.Length;
             SetAura();
+            if (_super != null) _super.SetForm(Form, LastForm);
             GameAudio.Aura(_character.id, Form);
             if (Form == 0) GameAudio.Character(_character.id, "destransformar", 0.7f);
             if (Form > 0)

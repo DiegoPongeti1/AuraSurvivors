@@ -29,8 +29,9 @@ MonoBehaviour:
     description: Bola de energia que quica de um inimigo para outro.
   - name: "Giro do Bast\xE3o"
     description: "Roda o bast\xE3o em volta e joga todo mundo para longe."
-  - name: "Fa\xEDsca Azul"
-    description: Do joinha sai um raio que salta entre os inimigos.
+  - name: Onda Celeste
+    description: "Junta as m\xE3os ao lado do corpo, carrega uma esfera de energia
+      e solta uma onda azul que atravessa todos \xE0 frente."
   transformations:
   - name: Forma Base
     masteryLevel: 1

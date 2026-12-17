@@ -26,14 +26,16 @@ Material:
     m_Ints: []
     m_Floats:
     - _Cull: 2
+    - _Detail: 1
+    - _DetailStrength: 1
     - _FogAmount: 1
     - _Gloss: 0
     - _Pulse: 0
     - _Wind: 0
     m_Colors:
-    - _BaseColor: {r: 0.5294118, g: 0.5803922, b: 0.65882355, a: 1}
+    - _BaseColor: {r: 0.60784316, g: 0.654902, b: 0.7294118, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _RimColor: {r: 0, g: 0, b: 0, a: 1}
-    - _ShadeColor: {r: 0.2901961, g: 0.3372549, b: 0.5019608, a: 1}
+    - _ShadeColor: {r: 0.42352942, g: 0.4745098, b: 0.6431373, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -108,6 +108,13 @@ Shader "AuraSurvivors/Ice"
                 ice = lerp(ice, _Crack.rgb, saturate(crack + hair));
                 // Sombra fina ao lado da rachadura (dá profundidade).
                 ice *= 1.0 - (smoothstep(0.07, 0.11, big.x) - smoothstep(0.11, 0.2, big.x)) * 0.18;
+                // Pó de neve que o vento arrasta sobre o gelo, em faixas compridas.
+                float2 wind = normalize(float2(0.8, 0.6));
+                float2 xz = input.positionWS.xz;
+                float2 streak = float2(dot(xz, wind) * 0.07, dot(xz, float2(-wind.y, wind.x)) * 0.42);
+                float dust = smoothstep(0.58, 0.86, Noise(streak * 2.2) * 0.6 + Noise(xz * 0.35 + 7.0) * 0.4);
+                dust *= 0.55 + 0.45 * Noise(xz * 4.0);
+                ice = lerp(ice, float3(0.93, 0.96, 1.0), dust * 0.8);
 
                 Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
                 float3 normal = normalize(input.normalWS);

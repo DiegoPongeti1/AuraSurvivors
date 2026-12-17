@@ -913,6 +913,24 @@ namespace AuraSurvivors.EditorTools
             return material;
         }
 
+        private static Material BeamMaterial()
+        {
+            string path = $"{MaterialFolder}/onda_celeste.mat";
+            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Beam.shader");
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.shader = shader;
+            material.SetColor("_Core", Color.white);
+            material.SetColor("_Color", new Color(0.35f, 0.72f, 1f));
+            material.SetColor("_Edge", new Color(0.10f, 0.32f, 1f));
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
         internal static ParticleSystem Particles(string name, Transform parent, Vector3 position, Material material,
             float lifetime, Vector2 speed, Vector2 size, float rate, int max)
         {
@@ -1101,7 +1119,8 @@ namespace AuraSurvivors.EditorTools
             {
                 crack = crack,
                 aura = ParticleMaterial("aura", true, 1.3f),
-                rock = rock
+                rock = rock,
+                bolt = ParticleMaterial("raio", true, 0.2f)
             };
 
             Material gem = Material("cristal", new Color(0.3f, 0.85f, 1f), new Color(0.6f, 0.6f, 0.9f));
@@ -1115,7 +1134,8 @@ namespace AuraSurvivors.EditorTools
                 orbCore = OrbMaterial("orbe_miolo", false),
                 orbHalo = OrbMaterial("orbe_halo", true),
                 rock = rock,
-                lava = LavaMaterial()
+                lava = LavaMaterial(),
+                beam = BeamMaterial()
             };
             session.Configure(start, follow, effects, combat);
         }

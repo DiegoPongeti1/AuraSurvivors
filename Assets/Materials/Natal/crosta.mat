@@ -26,6 +26,8 @@ Material:
     m_Ints: []
     m_Floats:
     - _Cull: 2
+    - _Detail: 3
+    - _DetailStrength: 1
     - _FogAmount: 1
     - _Gloss: 0
     - _Pulse: 0

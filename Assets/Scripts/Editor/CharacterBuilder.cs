@@ -155,7 +155,8 @@ namespace AuraSurvivors.EditorTools
                 {
                     Ability("Orbe Dourada", "Bola de energia que quica de um inimigo para outro."),
                     Ability("Giro do Bastão", "Roda o bastão em volta e joga todo mundo para longe."),
-                    Ability("Faísca Azul", "Do joinha sai um raio que salta entre os inimigos."),
+                    Ability("Onda Celeste", "Junta as mãos ao lado do corpo, carrega uma esfera de energia e solta " +
+                                            "uma onda azul que atravessa todos à frente."),
                 };
                 d.transformations = new[]
                 {
@@ -314,7 +315,9 @@ namespace AuraSurvivors.EditorTools
                 { name = "Ritmo", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
 
             AnimatorState idle = null;
-            foreach (string name in States)
+            // Os estados de todo personagem e, depois, as animações próprias dele (ex.: "Wave" do Bonk).
+            IEnumerable<string> names = States.Concat(clips.Select(c => c.name).Where(n => !States.Contains(n)).Distinct());
+            foreach (string name in names)
             {
                 AnimationClip clip = clips.FirstOrDefault(c => c.name == name);
                 if (clip == null)

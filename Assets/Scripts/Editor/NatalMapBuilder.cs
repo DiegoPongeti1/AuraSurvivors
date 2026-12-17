@@ -313,10 +313,15 @@ namespace AuraSurvivors.EditorTools
             mesh.RecalculateBounds();
             MapBuilder.SaveAsset(mesh, $"{MapFolder}/ValeDasNeves_Terreno.asset");
 
-            Material ground = ShaderMaterial("chao_neve", "Nature");
+            Material ground = ShaderMaterial("chao_neve", "Snow");
             ground.SetColor("_BaseColor", Color.white);
-            ground.SetColor("_ShadeColor", new Color(0.60f, 0.66f, 0.88f));
-            ground.SetFloat("_UseVertexColor", 1f);
+            ground.SetColor("_ShadeColor", new Color(0.58f, 0.66f, 0.90f));
+            ground.SetColor("_SkyColor", new Color(0.80f, 0.88f, 1f));
+            ground.SetColor("_RockColor", new Color(0.38f, 0.42f, 0.54f));
+            ground.SetColor("_RockLight", new Color(0.60f, 0.64f, 0.75f));
+            ground.SetFloat("_Relief", 1f);
+            ground.SetFloat("_Sparkle", 1.3f);
+            ground.SetVector("_WindDir", new Vector4(0.8f, 0f, 0.6f, 0f));
 
             var terrain = new GameObject("Terreno", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
             terrain.transform.SetParent(world, false);
@@ -416,6 +421,24 @@ namespace AuraSurvivors.EditorTools
         private static Color Hex(string html) =>
             !string.IsNullOrEmpty(html) && ColorUtility.TryParseHtmlString(html, out Color color) ? color : Color.black;
 
+        /// <summary>Textura procedural de cada material: 1 pedra, 2 madeira, 3 neve, 4 gelo.</summary>
+        private static (float kind, float strength) DetailOf(string name)
+        {
+            switch (name)
+            {
+                case "pedra": case "pedra_piso": case "pedra_runa": case "pedra_castelo": return (1f, 1f);
+                case "pedra_caverna": return (1f, 0.8f);
+                case "tora": case "madeira": case "madeira_escura": case "madeira_clara": case "telhado":
+                case "casca": case "casca_fria": case "galho_seco": return (2f, 1f);
+                case "madeira_vermelha": return (2f, 0.45f);
+                case "corte_tora": return (2f, 0.6f);
+                case "neve": case "crosta": return (3f, 1f);
+                case "gelo": case "gelo_bloco": case "gelo_penhasco": case "gelo_cascata": return (4f, 1f);
+                case "cristal_gelo": case "cristal_gelo_claro": return (4f, 0.5f);
+                default: return (0f, 0f);
+            }
+        }
+
         private static Dictionary<string, Material> BuildMaterials()
         {
             var palette = JsonUtility.FromJson<Palette>(File.ReadAllText($"{ModelFolder}/natal.materiais.json"));
@@ -432,6 +455,9 @@ namespace AuraSurvivors.EditorTools
                 material.SetFloat("_Pulse", entry.pulse);
                 material.SetFloat("_Cull", entry.twoSided ? 0f : 2f);
                 material.SetFloat("_FogAmount", 1f);
+                var (detail, strength) = DetailOf(entry.name);
+                material.SetFloat("_Detail", detail);
+                material.SetFloat("_DetailStrength", strength);
                 result[entry.name] = material;
             }
             return result;
@@ -754,8 +780,8 @@ namespace AuraSurvivors.EditorTools
             Segment(-14.8f, -12.5f, 180f);
             Segment(-7.6f, -12.5f, 180f);
             Segment(14.8f, -12.5f, 180f);
-            Prop(parent, "EscadaDePedra", P(0f, -9.6f), yaw, 1.3f, taken);
-            Block(parent, P(0f, -11f), 1.6f, 2f);
+            Prop(parent, "EscadaDePedra", P(7.6f, -10.2f), yaw, 1.3f, taken); // no vão da direita: não tapa a árvore
+            Block(parent, P(7.6f, -11.6f), 1.6f, 2f);
 
             foreach (var (right, forward, scale) in new[] { (19.5f, 11f, 1.25f), (-19.5f, 11f, 1.25f), (-19.5f, -12.5f, 1.15f) })
             {
@@ -1096,6 +1122,33 @@ namespace AuraSurvivors.EditorTools
 
         // ------------------------------------------------------------ atmosfera
 
+        /// <summary>Pegadas da personagem na neve, com um punhadinho de neve que levanta a cada passo.</summary>
+        private static void BuildTrails(Transform world, Material flake)
+        {
+            Material print = ShaderMaterial("pegada", "SnowPrint");
+            print.SetColor("_Tint", new Color(0.62f, 0.72f, 0.96f));
+            print.SetFloat("_Depth", 1f);
+
+            ParticleSystem puff = MapBuilder.Particles("Neve_Dos_Passos", world, Vector3.zero, flake, 0.7f,
+                new Vector2(0.4f, 1.1f), new Vector2(0.04f, 0.1f), 0f, 200);
+            var main = puff.main;
+            main.prewarm = false;
+            main.gravityModifier = 0.9f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.8f);
+            var shape = puff.shape;
+            shape.shapeType = ParticleSystemShapeType.Hemisphere;
+            shape.radius = 0.08f;
+            shape.rotation = new Vector3(-90f, 0f, 0f);
+            MapBuilder.Fade(puff, Color.white, new Color(0.86f, 0.92f, 1f), 0.9f);
+
+            var trails = new GameObject("Pegadas").AddComponent<SnowTrails>();
+            trails.transform.SetParent(world, false);
+            var serialized = new SerializedObject(trails);
+            serialized.FindProperty("material").objectReferenceValue = print;
+            serialized.FindProperty("puff").objectReferenceValue = puff;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         private static void BuildAtmosphere(Transform world)
         {
             var sun = new GameObject("Sol").AddComponent<Light>();
@@ -1144,6 +1197,7 @@ namespace AuraSurvivors.EditorTools
             drift.strength = 0.45f;
             drift.frequency = 0.35f;
             snow.gameObject.AddComponent<SnowFall>();
+            BuildTrails(world, flake);
 
             void Motes(Area place, Color start, Color end, float rate, float spread)
             {

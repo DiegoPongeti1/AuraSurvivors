@@ -1429,7 +1429,7 @@ CORES = [
     cor("madeira_clara", "#b08050", "#6a5a78"), cor("madeira_vermelha", "#b0222c", "#5a2a4a", brilho=0.3),
     cor("telhado", "#6a4632", "#4a3a5a"),
     cor("pedra", "#8a8e9a", "#4e5578"), cor("pedra_piso", "#9aa0ae", "#5a6288"),
-    cor("pedra_runa", "#6f7686", "#3e4668", brilho=0.15), cor("pedra_castelo", "#8794a8", "#4a5680"),
+    cor("pedra_runa", "#6f7686", "#3e4668", brilho=0.15), cor("pedra_castelo", "#9ba7ba", "#6c79a4"),
     cor("pedra_caverna", "#3a4a62", "#1c2440", "#061020"),
     cor("gelo_penhasco", "#a6dcf2", "#5a86c0", "#08202e", brilho=0.6, borda="#d8f4ff"),
     cor("gelo_bloco", "#b8e6f8", "#6a98c8", "#06202a", brilho=0.8, borda="#ffffff"),

@@ -29,5 +29,6 @@ namespace AuraSurvivors.Combat
         public Material orbCore, orbHalo; // orbes de energia
         public Material rock;   // pedras em órbita da orbe de magma
         public Material lava;   // poças da erupção
+        public Material beam;   // feixe da Onda Celeste (aditivo)
     }
 }
