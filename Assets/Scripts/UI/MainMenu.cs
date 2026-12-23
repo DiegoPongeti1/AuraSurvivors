@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AuraSurvivors.Audio;
+using AuraSurvivors.Characters;
 using AuraSurvivors.Game;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -42,6 +44,12 @@ namespace AuraSurvivors.UI
 
         private readonly List<Button> _buttons = new List<Button>();
         private readonly List<Button> _mapButtons = new List<Button>();
+        private readonly List<Button> _modeButtons = new List<Button>();
+        private readonly List<Text> _records = new List<Text>();
+        private Text _modeText, _heroName, _heroTitle;
+        private Image _mapFrame;
+        private CharacterPreview _hero;
+        private CanvasGroup _heroGroup;
         private GameObject _mapPanel;
         private CanvasGroup _rootGroup;
         private CanvasGroup _menuGroup;
@@ -57,6 +65,8 @@ namespace AuraSurvivors.UI
 
         public IReadOnlyList<Button> Buttons => _buttons;
         public IReadOnlyList<Button> MapButtons => _mapButtons;
+        /// <summary>Fácil, Médio e Difícil, nesta ordem.</summary>
+        public IReadOnlyList<Button> ModeButtons => _modeButtons;
         public Button MapBackButton { get; private set; }
         public bool MapsOpen => _mapPanel != null && _mapPanel.activeSelf;
         public Button BackButton { get; private set; }
@@ -162,6 +172,7 @@ namespace AuraSurvivors.UI
         private void OpenMaps()
         {
             _mapPanel.SetActive(true);
+            ShowMode();
             _menuGroup.interactable = false;
             _menuGroup.blocksRaycasts = false;
             Select(_mapButtons[ChosenMap()]);
@@ -188,6 +199,7 @@ namespace AuraSurvivors.UI
         {
             _menuGroup.interactable = false;
             _menuGroup.blocksRaycasts = false;
+            ShowHero(false);
             Selection.Open();
             Select(Selection.SelectedCharacterButton);
             _menuGroup.alpha = 0f;
@@ -197,6 +209,7 @@ namespace AuraSurvivors.UI
         private void CloseSelection()
         {
             Selection.Close();
+            ShowHero(true);
             _menuGroup.alpha = 1f;
             _menuGroup.interactable = true;
             _menuGroup.blocksRaycasts = true;
@@ -210,11 +223,13 @@ namespace AuraSurvivors.UI
             _menuGroup.blocksRaycasts = false;
             _menuGroup.alpha = 0f;
             _header.SetActive(false);
+            ShowHero(false);
             Settings.Open();
         }
 
         private void CloseSettings()
         {
+            ShowHero(true);
             _menuGroup.alpha = 1f;
             _menuGroup.interactable = true;
             _menuGroup.blocksRaycasts = true;
@@ -254,6 +269,7 @@ namespace AuraSurvivors.UI
             _ambience = background.gameObject.AddComponent<MenuAmbience>();
             _ambience.Build(background);
 
+            BuildHero(root);
             BuildTitle(root);
             BuildButtons(root);
             BuildFooter(root);
@@ -265,6 +281,7 @@ namespace AuraSurvivors.UI
 
             Settings = UiFactory.Rect("Configuracoes", root).Stretch().gameObject.AddComponent<SettingsScreen>();
             Settings.Build(new Color(1f, 0.74f, 0.2f), _ambience, CloseSettings);
+            ShowHero(true);
         }
 
         private void BuildTitle(RectTransform root)
@@ -328,59 +345,164 @@ namespace AuraSurvivors.UI
             help.rectTransform.Place(left, left, new Vector2(36f, 26f), new Vector2(900f, 30f));
         }
 
+        /// <summary>Modo de jogo em cima, os dois mapas com foto no meio e o melhor tempo de cada um.</summary>
         private void BuildMapPanel(RectTransform root)
         {
-            var veil = UiFactory.Image("Mapas", root, null, new Color(0.01f, 0.01f, 0.04f, 0.84f), true);
+            var veil = UiFactory.Image("Mapas", root, null, new Color(0.012f, 0.008f, 0.035f, 0.86f), true);
             veil.rectTransform.Stretch();
             _mapPanel = veil.gameObject;
 
             var middle = new Vector2(0.5f, 0.5f);
-            var box = UiFactory.Image("CaixaMapas", veil.transform, null, new Color(0.08f, 0.07f, 0.16f, 0.96f));
-            box.rectTransform.Place(middle, middle, Vector2.zero, new Vector2(1240f, 600f));
-            var title = UiFactory.Label("TituloMapas", box.transform, "ESCOLHA O MAPA", 46, Color.white,
-                TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
-            title.rectTransform.Place(middle, middle, new Vector2(0f, 240f), new Vector2(1000f, 70f));
+            var box = UiFactory.Box("CaixaMapas", veil.transform, new Color(0.05f, 0.038f, 0.10f, 1f), 30);
+            box.rectTransform.Place(middle, middle, Vector2.zero, new Vector2(1320f, 930f));
+            _mapFrame = UiFactory.Box("Borda", box.transform, Color.white, 30, 3);
+            _mapFrame.rectTransform.Stretch();
+            UiFactory.Label("TituloMapas", box.transform, "PREPARE A PARTIDA", 50, Color.white, TextAnchor.MiddleCenter,
+                    FontStyle.BoldAndItalic).Shaded(3f)
+                .rectTransform.Place(middle, middle, new Vector2(0f, 408f), new Vector2(1000f, 70f));
 
+            // ---- modo de jogo
+            Sprite tab = ProceduralArt.Slanted(300, 62, 18);
+            for (int i = 0; i < Difficulty.All.Length; i++)
+            {
+                int index = i;
+                Button button = MenuButtonFactory.Create(box.transform, Difficulty.All[i].Name, tab, new Vector2(300f, 62f), middle,
+                    new Vector2((i - 1) * 324f - 150f, 356f), null, 30, true);
+                button.name = "Modo_" + i;
+                button.GetComponent<MenuButton>().Accent = Difficulty.All[i].Color;
+                button.onClick.AddListener(() => ChooseMode(index));
+                _modeButtons.Add(button);
+            }
+            _modeText = UiFactory.Label("SobreModo", box.transform, "", 23, Color.white, TextAnchor.MiddleCenter);
+            _modeText.rectTransform.Place(middle, middle, new Vector2(0f, 264f), new Vector2(1160f, 34f));
+
+            // ---- mapas
             Sprite shape = ProceduralArt.Slanted(520, 64, 22);
             for (int i = 0; i < Maps.Length; i++)
             {
                 int map = i;
-                float x = (i - (Maps.Length - 1) * 0.5f) * 580f;
+                float x = (i - (Maps.Length - 1) * 0.5f) * 610f;
                 Color tint = Maps[i].tint;
 
-                var card = UiFactory.Image("Cartao_" + Maps[i].scene, box.transform, null,
-                    new Color(tint.r * 0.22f, tint.g * 0.22f, tint.b * 0.26f, 0.95f));
-                card.rectTransform.Place(middle, middle, new Vector2(x, 40f), new Vector2(540f, 260f));
-                var stripe = UiFactory.Image("Faixa", card.transform, null, tint);
-                stripe.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(540f, 8f));
-                var name = UiFactory.Label("Nome", card.transform, Maps[i].label, 40, tint, TextAnchor.MiddleCenter,
-                    FontStyle.BoldAndItalic);
-                name.rectTransform.Place(middle, middle, new Vector2(0f, 70f), new Vector2(500f, 60f));
-                var about = UiFactory.Label("Sobre", card.transform, Maps[i].description, 24,
-                    new Color(0.86f, 0.86f, 0.94f), TextAnchor.MiddleCenter);
-                about.rectTransform.Place(middle, middle, new Vector2(0f, -30f), new Vector2(480f, 120f));
+                var card = UiFactory.Box("Cartao_" + Maps[i].scene, box.transform, new Color(tint.r * 0.16f, tint.g * 0.16f, tint.b * 0.20f, 1f), 22);
+                card.rectTransform.Place(middle, middle, new Vector2(x, 10f), new Vector2(570f, 430f));
+                card.gameObject.AddComponent<Mask>();
+                var photo = UiFactory.Rect("Foto", card.transform).gameObject.AddComponent<RawImage>();
+                photo.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(570f, 285f));
+                photo.texture = Resources.Load<Texture2D>("Mapas/" + Maps[i].scene);
+                if (photo.texture == null) photo.color = tint * 0.5f;
+                photo.raycastTarget = false;
+                var fade = UiFactory.Image("Sombra", photo.transform, ProceduralArt.VerticalGradient(
+                    (0f, new Color(tint.r * 0.16f, tint.g * 0.16f, tint.b * 0.20f, 1f)), (0.55f, new Color(0f, 0f, 0f, 0f)), (1f, new Color(0f, 0f, 0f, 0f))), Color.white);
+                fade.rectTransform.Stretch();
+                UiFactory.Label("Nome", card.transform, Maps[i].label, 42, Color.Lerp(tint, Color.white, 0.35f), TextAnchor.MiddleLeft,
+                        FontStyle.BoldAndItalic).Shaded(3f)
+                    .rectTransform.Place(middle, middle, new Vector2(8f, -50f), new Vector2(530f, 56f));
+                UiFactory.Label("Sobre", card.transform, Maps[i].description, 21, new Color(0.86f, 0.86f, 0.94f), TextAnchor.UpperLeft)
+                    .rectTransform.Place(middle, middle, new Vector2(8f, -114f), new Vector2(530f, 60f));
+                Image clock = UiFactory.Image("Relogio", card.transform, UiIcons.Get("relogio"), tint);
+                clock.rectTransform.Place(middle, middle, new Vector2(-245f, -178f), new Vector2(24f, 24f));
+                Text best = UiFactory.Label("Recorde", card.transform, "", 21, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
+                best.rectTransform.Place(middle, middle, new Vector2(28f, -178f), new Vector2(500f, 30f));
+                _records.Add(best);
+                var border = UiFactory.Box("Contorno", box.transform, new Color(tint.r, tint.g, tint.b, 0.7f), 22, 3);
+                border.rectTransform.Place(middle, middle, new Vector2(x, 10f), new Vector2(570f, 430f));
 
                 Button button = MenuButtonFactory.Create(box.transform, "JOGAR AQUI", shape, new Vector2(520f, 66f),
-                    middle, new Vector2(x - 260f, -120f), _ambience);
+                    middle, new Vector2(x - 260f, -230f), null);
                 button.name = Maps[i].scene;
+                button.GetComponent<MenuButton>().Accent = tint;
                 button.onClick.AddListener(() => Play(map));
                 _mapButtons.Add(button);
             }
 
-            MapBackButton = MenuButtonFactory.Create(box.transform, "VOLTAR", ProceduralArt.Slanted(300, 64, 22),
-                new Vector2(300f, 66f), middle, new Vector2(-150f, -205f), _ambience);
+            MapBackButton = MenuButtonFactory.Create(box.transform, "VOLTAR", ProceduralArt.Slanted(300, 60, 20),
+                new Vector2(300f, 60f), middle, new Vector2(-150f, -346f), _ambience, 26, true);
             MapBackButton.onClick.AddListener(CloseMaps);
 
+            WireMaps();
+            _mapPanel.SetActive(false);
+        }
+
+        private void ChooseMode(int index)
+        {
+            Difficulty.Index = index;
+            PlayerPrefs.Save();
+            ShowMode();
+        }
+
+        private void ShowMode()
+        {
+            Difficulty mode = Difficulty.Current;
+            for (int i = 0; i < _modeButtons.Count; i++) _modeButtons[i].GetComponent<MenuButton>().Marked = i == Difficulty.Index;
+            _modeText.text = mode.Description;
+            _modeText.color = Color.Lerp(mode.Color, Color.white, 0.55f);
+            _mapFrame.color = new Color(mode.Color.r, mode.Color.g, mode.Color.b, 0.6f);
+            for (int i = 0; i < _records.Count; i++)
+            {
+                int seconds = Difficulty.Record(Maps[i].scene, Difficulty.Index);
+                _records[i].text = seconds > 0 ? $"Melhor tempo no {mode.Name}: {seconds / 60:00}:{seconds % 60:00}" : $"Sem tempo no {mode.Name} ainda";
+            }
+            WireMaps();
+        }
+
+        /// <summary>Setas e gamepad: modos em cima, mapas no meio, voltar embaixo.</summary>
+        private void WireMaps()
+        {
+            for (int i = 0; i < _modeButtons.Count; i++)
+                _modeButtons[i].navigation = new Navigation
+                {
+                    mode = Navigation.Mode.Explicit,
+                    selectOnLeft = _modeButtons[(i + _modeButtons.Count - 1) % _modeButtons.Count],
+                    selectOnRight = _modeButtons[(i + 1) % _modeButtons.Count],
+                    selectOnDown = _mapButtons[ChosenMap()], selectOnUp = MapBackButton
+                };
             for (int i = 0; i < _mapButtons.Count; i++)
                 _mapButtons[i].navigation = new Navigation
                 {
                     mode = Navigation.Mode.Explicit,
                     selectOnLeft = _mapButtons[(i + _mapButtons.Count - 1) % _mapButtons.Count],
                     selectOnRight = _mapButtons[(i + 1) % _mapButtons.Count],
-                    selectOnDown = MapBackButton
+                    selectOnUp = _modeButtons[Difficulty.Index], selectOnDown = MapBackButton
                 };
-            MapBackButton.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = _mapButtons[0] };
-            _mapPanel.SetActive(false);
+            MapBackButton.navigation = new Navigation
+            {
+                mode = Navigation.Mode.Explicit, selectOnUp = _mapButtons[0], selectOnDown = _modeButtons[Difficulty.Index]
+            };
+        }
+
+        // ------------------------------------------------------------ guerreiro escolhido
+
+        /// <summary>O personagem escolhido fica de pé diante do núcleo de energia.</summary>
+        private void BuildHero(RectTransform root)
+        {
+            _hero = new GameObject("PalcoMenu").AddComponent<CharacterPreview>();
+            _hero.Build(900, 1000);
+            _hero.transform.position += Vector3.right * 100f; // longe do palco da seleção
+            var spot = new Vector2(0.70f, 0.5f);
+            _heroGroup = UiFactory.Rect("Guerreiro", root).Stretch().gameObject.AddComponent<CanvasGroup>();
+            _heroGroup.blocksRaycasts = false;
+            var picture = UiFactory.Rect("Retrato", _heroGroup.transform).gameObject.AddComponent<RawImage>();
+            picture.rectTransform.Place(spot, new Vector2(0.5f, 0.5f), new Vector2(0f, 58f), new Vector2(702f, 780f));
+            picture.texture = _hero.Texture;
+            picture.raycastTarget = false;
+            _heroName = UiFactory.Label("NomeGuerreiro", _heroGroup.transform, "", 58, Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic).Shaded(4f);
+            _heroName.rectTransform.Place(spot, new Vector2(0.5f, 0.5f), new Vector2(0f, -410f), new Vector2(700f, 70f));
+            _heroTitle = UiFactory.Label("TituloGuerreiro", _heroGroup.transform, "", 24, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold).Shaded();
+            _heroTitle.rectTransform.Place(spot, new Vector2(0.5f, 0.5f), new Vector2(0f, -458f), new Vector2(700f, 34f));
+        }
+
+        private void ShowHero(bool visible)
+        {
+            _heroGroup.alpha = visible ? 1f : 0f;
+            _hero.gameObject.SetActive(visible);
+            if (!visible) return;
+            string saved = PlayerPrefs.GetString(CharacterSelectScreen.SaveKey, "");
+            CharacterDefinition chosen = Selection.Characters.FirstOrDefault(c => c.id == saved) ?? Selection.Characters[0];
+            _hero.Show(chosen);
+            _heroName.text = chosen.displayName;
+            _heroTitle.text = chosen.title;
+            _heroTitle.color = Color.Lerp(chosen.auraColor, Color.white, 0.25f);
         }
 
         private void BuildPanel(RectTransform root)
@@ -390,7 +512,7 @@ namespace AuraSurvivors.UI
             _panel = veil.gameObject;
 
             var middle = new Vector2(0.5f, 0.5f);
-            var box = UiFactory.Image("Caixa", veil.transform, null, new Color(0.08f, 0.07f, 0.16f, 0.96f));
+            var box = UiFactory.Box("Caixa", veil.transform, new Color(0.05f, 0.038f, 0.10f, 1f), 30);
             box.rectTransform.Place(middle, middle, Vector2.zero, new Vector2(960f, 440f));
 
             _panelTitle = UiFactory.Label("TituloPainel", box.transform, "", 46, Color.white,

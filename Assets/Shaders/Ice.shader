@@ -28,6 +28,7 @@ Shader "AuraSurvivors/Ice"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "PowerLights.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Light, _Deep, _Crack, _Sky;
@@ -129,6 +130,7 @@ Shader "AuraSurvivors/Ice"
                 float sparkle = step(0.995, Hash(floor(input.positionWS.xz * 9.0) + floor(_Time.y * 2.0))) * 0.8;
                 color += (glint * 0.5 + sparkle * fresnel) * float3(1,1,1);
 
+                color += ice * PowerLights(input.positionWS, normal);
                 color = MixFog(color, input.fog);
                 return half4(color, 1);
             }

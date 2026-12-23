@@ -77,6 +77,23 @@ namespace AuraSurvivors.UI
             return image;
         }
 
+        /// <summary>Caixa de cantos redondos; com <paramref name="line"/> maior que zero, só o contorno.</summary>
+        public static Image Box(string name, Transform parent, Color color, int radius = 14, int line = 0, bool raycast = false)
+        {
+            Image image = Image(name, parent, line > 0 ? ProceduralArt.RoundedFrame(radius, line) : ProceduralArt.Rounded(radius), color, raycast);
+            image.type = UnityEngine.UI.Image.Type.Sliced;
+            return image;
+        }
+
+        /// <summary>Sombra atrás do texto, para ler sobre a neve ou o céu.</summary>
+        public static Text Shaded(this Text label, float distance = 2f, float strength = 0.75f)
+        {
+            var shadow = label.gameObject.AddComponent<Shadow>();
+            shadow.effectDistance = new Vector2(distance * 0.6f, -distance);
+            shadow.effectColor = new Color(0.02f, 0.01f, 0.05f, strength);
+            return label;
+        }
+
         public static Text Label(string name, Transform parent, string text, int size, Color color,
             TextAnchor alignment = TextAnchor.MiddleLeft, FontStyle style = FontStyle.Normal)
         {

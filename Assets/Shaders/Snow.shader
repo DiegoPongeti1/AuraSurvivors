@@ -32,6 +32,7 @@ Shader "AuraSurvivors/Snow"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Procedural.hlsl"
+            #include "PowerLights.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseColor, _ShadeColor, _SkyColor, _RockColor, _RockLight, _WindDir;
@@ -137,6 +138,7 @@ Shader "AuraSurvivors/Snow"
                               * (1.0 - steep) * (1.0 - dirt * 0.8);
                 color += sparkle * float3(0.95, 0.98, 1.0);
 
+                color += albedo * PowerLights(positionWS, normal);
                 color = MixFog(color, input.fog);
                 return half4(color, 1);
             }

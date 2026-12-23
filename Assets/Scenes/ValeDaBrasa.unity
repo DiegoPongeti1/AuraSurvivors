@@ -81833,35 +81833,85 @@ MonoBehaviour:
   combatAssets:
     enemies:
     - name: Cinzento
+      title: 
       prefab: {fileID: 5168264118419690727, guid: fc42d5fa1c055a049b32848aa2e5accb, type: 3}
-      health: 18
-      speed: 3.1
-      damage: 8
+      attack: 0
+      cold: 0
+      health: 17
+      speed: 3
+      damage: 6
       radius: 0.38
       height: 1.3
       experience: 1
+      scale: 1
+      spark: {r: 1, g: 0.45, b: 0.15, a: 1}
       firstAppears: 0
       weight: 1
+      limit: 0
     - name: Rastejante
+      title: 
       prefab: {fileID: 2254250374540258613, guid: b3bc0855c81617b478c0362c9b2208a1, type: 3}
+      attack: 1
+      cold: 0
       health: 12
-      speed: 4.6
-      damage: 6
+      speed: 4.2
+      damage: 7
       radius: 0.46
       height: 0.8
       experience: 2
-      firstAppears: 35
-      weight: 0.55
+      scale: 1
+      spark: {r: 1, g: 0.45, b: 0.15, a: 1}
+      firstAppears: 40
+      weight: 0.42
+      limit: 45
+    - name: Cuspidor
+      title: 
+      prefab: {fileID: 6696175788800752095, guid: fa037eec2cd7f134290edbc111c9e54b, type: 3}
+      attack: 3
+      cold: 0
+      health: 38
+      speed: 2.8
+      damage: 12
+      radius: 0.52
+      height: 1.35
+      experience: 4
+      scale: 1
+      spark: {r: 1, g: 0.45, b: 0.15, a: 1}
+      firstAppears: 70
+      weight: 0.15
+      limit: 9
     - name: Golem
+      title: 
       prefab: {fileID: 8400989468846439335, guid: 2e8a0e787efc1af4d80b62d9035b5a4f, type: 3}
-      health: 170
-      speed: 2
+      attack: 4
+      cold: 0
+      health: 180
+      speed: 2.1
       damage: 20
       radius: 0.85
       height: 2.4
       experience: 12
-      firstAppears: 80
-      weight: 0.06
+      scale: 1
+      spark: {r: 1, g: 0.45, b: 0.15, a: 1}
+      firstAppears: 110
+      weight: 0.055
+      limit: 8
+    - name: Colosso
+      title: COLOSSO DE BASALTO
+      prefab: {fileID: 7533676551458001693, guid: 90b9bf3b4d0bdd34a92487be2b3053c7, type: 3}
+      attack: 5
+      cold: 0
+      health: 2800
+      speed: 2.5
+      damage: 19
+      radius: 1.5
+      height: 4.4
+      experience: 72
+      scale: 1.15
+      spark: {r: 1, g: 0.45, b: 0.15, a: 1}
+      firstAppears: 1e+9
+      weight: 0
+      limit: 0
     glow: {fileID: 2100000, guid: bf1f32e425cfe984ca21a475f8449f56, type: 2}
     bolt: {fileID: 2100000, guid: 4b1ba072c52b50a45876210222fa1359, type: 2}
     gem: {fileID: 2100000, guid: 42744b4205ffb294da2c794c4748e5c2, type: 2}

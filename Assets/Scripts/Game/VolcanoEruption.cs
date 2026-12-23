@@ -14,7 +14,7 @@ namespace AuraSurvivors.Game
     public sealed class VolcanoEruption : MonoBehaviour
     {
         private const float TransitionSeconds = 2.5f;
-        private const float BombInterval = 0.28f;
+        private const float BombInterval = 0.42f;
         private static readonly int Global = Shader.PropertyToID("_Eruption");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
@@ -358,7 +358,7 @@ namespace AuraSurvivors.Game
             float radius = bomb.Size * 2.1f;
             // No lago a bomba some num grande respingo; em terra firme deixa uma poça.
             if (WaterZone.DepthAt(point, out WaterZone water) > 0.2f) water.Splash(point, 45);
-            else Spill(point, radius * 1.3f, Random.Range(6f, 10f));
+            else Spill(point, radius * 1.3f, Random.Range(3.5f, 6f)); // some logo: o chão precisa continuar legível
             _vfx.Ring(point, radius * 1.7f, new Color(1f, 0.6f, 0.15f));
             _vfx.Sparks(point + Vector3.up * 0.3f, new Color(1f, 0.55f, 0.1f), 18, 8f, 0.35f);
 

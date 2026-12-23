@@ -3,6 +3,7 @@ using System.Collections;
 using System.Linq;
 using AuraSurvivors.Audio;
 using AuraSurvivors.Characters;
+using AuraSurvivors.Combat;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -19,11 +20,17 @@ namespace AuraSurvivors.Game
     /// <summary>
     /// T passa para a próxima forma e, depois da última, volta à base. A aura cresce a cada forma;
     /// só na última o chão racha onde o personagem pisa.
-    /// Enquanto a maestria não existir, todas as formas ficam liberadas. Atributos não mudam ainda.
+    /// Ficar transformado gasta a barra de aura, mais depressa nas formas altas; na base ela volta
+    /// com o tempo e a cada inimigo abatido. Vazia, o personagem volta à base sozinho.
+    /// Enquanto a maestria não existir, todas as formas ficam liberadas.
     /// </summary>
     public sealed class PlayerTransformation : MonoBehaviour
     {
         private static readonly float[] AuraRate = { 0f, 22f, 50f, 100f };
+        /// <summary>Quantos segundos a barra cheia dura em cada forma, no Médio.</summary>
+        private static readonly float[] Endurance = { 0f, 42f, 30f, 21f };
+        /// <summary>Aura mínima para despertar a partir da base.</summary>
+        public const float Threshold = 0.25f;
         /// <summary>Quem fica de cabelo dourado, com raios e aura de chamas ao se transformar.</summary>
         private static readonly string[] Golden = { "Bonk", "Iris" };
         private static readonly Color GoldAura = new Color(1f, 0.84f, 0.3f);
@@ -37,6 +44,8 @@ namespace AuraSurvivors.Game
         private Vector3 _lastPosition;
         private float _walked, _airTime, _duration;
         private bool _leftFoot;
+        private Hero _hero;
+        private Difficulty _mode;
 
         public int Form { get; private set; }
         public int LastForm => _character.transformations.Length - 1;
@@ -45,6 +54,21 @@ namespace AuraSurvivors.Game
         /// <summary>Forma dourada (só Bonk e Iris); nula nos outros.</summary>
         public SuperForm Super => _super;
         public event Action Changed;
+        /// <summary>Barra de aura, de 0 a 1.</summary>
+        public float Aura { get; private set; } = 1f;
+        public bool Ready => Form > 0 || Aura >= Threshold || GameSettings.Current.endlessAura;
+        /// <summary>T foi apertado sem aura suficiente.</summary>
+        public event Action Refused;
+
+        /// <summary>Liga a barra ao combate: o modo de jogo e as melhorias mudam o gasto.</summary>
+        public void Bind(Hero hero, Difficulty mode)
+        {
+            _hero = hero;
+            _mode = mode;
+        }
+
+        /// <summary>Recarrega a barra; transformado, rende menos da metade.</summary>
+        public void Charge(float amount) => Aura = Mathf.Clamp01(Aura + amount * (Form > 0 ? 0.4f : 1f));
 
         public void Init(CharacterDefinition character, PlayerController player, Animator animator,
             TransformationAssets assets)
@@ -89,13 +113,40 @@ namespace AuraSurvivors.Game
             float deltaTime = Time.deltaTime;
             if (deltaTime <= 0f || _player == null) return;
 
-            if (_transform.WasPressedThisFrame() && _player.Grounded && !_player.Busy) Next();
+            if (_transform.WasPressedThisFrame()) Advance();
+            Spend(deltaTime);
             Footsteps(deltaTime);
         }
 
-        private void Next()
+        private void Spend(float deltaTime)
         {
-            Form = (Form + 1) % _character.transformations.Length;
+            if (_hero == null || _hero.Dead) return;
+            if (GameSettings.Current.endlessAura) Aura = 1f;
+            else if (Form == 0) Aura = Mathf.Min(1f, Aura + deltaTime / 90f);
+            else if (!_player.Busy) // a animação do despertar não conta
+            {
+                Aura -= deltaTime * _mode.AuraDrain * _hero.AuraSpending / Endurance[Mathf.Min(Form, Endurance.Length - 1)];
+                if (Aura <= 0f)
+                {
+                    Aura = 0f;
+                    Enter(0);
+                }
+            }
+        }
+
+        /// <summary>O que a tecla T faz: próxima forma, ou de volta à base depois da última.</summary>
+        public void Advance()
+        {
+            if (!_player.Grounded || _player.Busy) return;
+            if (Ready) Next();
+            else Refused?.Invoke();
+        }
+
+        private void Next() => Enter((Form + 1) % _character.transformations.Length);
+
+        private void Enter(int form)
+        {
+            Form = form;
             SetAura();
             if (_super != null) _super.SetForm(Form, LastForm);
             GameAudio.Aura(_character.id, Form);

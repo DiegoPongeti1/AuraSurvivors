@@ -112,7 +112,7 @@ namespace AuraSurvivors.EditorTools
                 d.abilities = new[]
                 {
                     Ability("Orbe do Trovão", "Esfera elétrica que persegue o alvo e solta arcos no caminho."),
-                    Ability("Passo Relâmpago", "Correndo, deixa um rastro elétrico que fulmina quem vem atrás."),
+                    Ability("Passo Relâmpago", "Correndo, deixa um rastro elétrico e solta arcos em quem estiver perto."),
                     Ability("Céu em Fúria", "Chuva de relâmpagos em área ao redor."),
                 };
                 d.transformations = new[]

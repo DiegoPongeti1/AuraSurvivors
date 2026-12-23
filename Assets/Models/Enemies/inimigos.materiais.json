@@ -41,6 +41,138 @@
       "color": "#ff6a18",
       "shade": "#ffffff",
       "emission": "#a83000"
+    },
+    {
+      "name": "boca",
+      "color": "#1d0f18",
+      "shade": "#ffffff",
+      "emission": "#000000"
+    },
+    {
+      "name": "dente",
+      "color": "#f4ecd8",
+      "shade": "#a596b4",
+      "emission": "#000000"
+    },
+    {
+      "name": "neve",
+      "color": "#f3f8ff",
+      "shade": "#93abd8",
+      "emission": "#000000"
+    },
+    {
+      "name": "gelo",
+      "color": "#86cdf0",
+      "shade": "#5d86c8",
+      "emission": "#06202e"
+    },
+    {
+      "name": "gelo_claro",
+      "color": "#c3ecfb",
+      "shade": "#7fa8dc",
+      "emission": "#0a2836"
+    },
+    {
+      "name": "madeira",
+      "color": "#6e4b36",
+      "shade": "#6a5a88",
+      "emission": "#000000"
+    },
+    {
+      "name": "cenoura",
+      "color": "#f28a2c",
+      "shade": "#b0607a",
+      "emission": "#000000"
+    },
+    {
+      "name": "balde",
+      "color": "#a2abb6",
+      "shade": "#66709a",
+      "emission": "#000000"
+    },
+    {
+      "name": "metal",
+      "color": "#5c6470",
+      "shade": "#66709a",
+      "emission": "#000000"
+    },
+    {
+      "name": "cachecol",
+      "color": "#5b8fbb",
+      "shade": "#5a68a8",
+      "emission": "#000000"
+    },
+    {
+      "name": "cachecol_cinza",
+      "color": "#6a6470",
+      "shade": "#5a5a88",
+      "emission": "#000000"
+    },
+    {
+      "name": "cartola",
+      "color": "#35303c",
+      "shade": "#5a5a88",
+      "emission": "#000000"
+    },
+    {
+      "name": "carvao",
+      "color": "#26242e",
+      "shade": "#5a5a88",
+      "emission": "#000000"
+    },
+    {
+      "name": "galhada",
+      "color": "#41353b",
+      "shade": "#5a5a88",
+      "emission": "#000000"
+    },
+    {
+      "name": "olho_vermelho",
+      "color": "#ff4a34",
+      "shade": "#ffffff",
+      "emission": "#c81c08"
+    },
+    {
+      "name": "olho_laranja",
+      "color": "#ffb544",
+      "shade": "#ffffff",
+      "emission": "#c86a08"
+    },
+    {
+      "name": "olho_roxo",
+      "color": "#cbbcff",
+      "shade": "#ffffff",
+      "emission": "#6a4cff"
+    },
+    {
+      "name": "nucleo",
+      "color": "#ddd2ff",
+      "shade": "#ffffff",
+      "emission": "#7050ff"
+    },
+    {
+      "name": "gelido",
+      "color": "#6f8fc0",
+      "shade": "#5a68a8",
+      "emission": "#000000"
+    },
+    {
+      "name": "gelido_chifre",
+      "color": "#d5effc",
+      "shade": "#8aa4d8",
+      "emission": "#000000"
+    },
+    {
+      "name": "gelido_carapaca",
+      "color": "#4a7fb4",
+      "shade": "#5462a8",
+      "emission": "#000000"
+    },
+    {
+      "name": "gelido_brasa",
+      "color": "#7ff0ff",
+      "shade": "#ffffff",
+      "emission": "#0898c0"
     }
   ]
 }

@@ -15,11 +15,11 @@ namespace AuraSurvivors.Combat
     public sealed class EnergyOrbs : MonoBehaviour
     {
         private const float ChargeTime = 0.16f;
-        private static readonly int ColorId = Shader.PropertyToID("_Color");
 
         private sealed class Orb
         {
             public GameObject Go;
+            public OrbWeapon Source;
             public Transform Core, Halo, Orbit;
             public TrailRenderer Trail;
             public Enemy Target;
@@ -38,7 +38,6 @@ namespace AuraSurvivors.Combat
         private readonly List<Enemy> _near = new List<Enemy>();
         private Battle _battle;
         private CombatAssets _assets;
-        private Mesh _sphere, _cube;
         private Style _style;
         private string _id;
         private Color _color;
@@ -57,23 +56,14 @@ namespace AuraSurvivors.Combat
             _color = _style == Style.Thunder ? new Color(0.2f, 0.95f, 0.85f)
                 : _style == Style.Golden ? new Color(1f, 0.72f, 0.08f)
                 : _style == Style.Ice ? new Color(0.45f, 0.85f, 1f) : new Color(1f, 0.4f, 0.05f);
-            _sphere = PrimitiveMesh(PrimitiveType.Sphere);
-            _cube = PrimitiveMesh(PrimitiveType.Cube);
-        }
-
-        private static Mesh PrimitiveMesh(PrimitiveType type)
-        {
-            GameObject temporary = GameObject.CreatePrimitive(type);
-            Mesh mesh = temporary.GetComponent<MeshFilter>().sharedMesh;
-            Destroy(temporary);
-            return mesh;
         }
 
         /// <summary>Forma a orbe diante do personagem e a lança no alvo.</summary>
-        public void Launch(Enemy target, float damage, float splash, float size, int bounces = 0)
+        public void Launch(OrbWeapon source, Enemy target, float damage, float splash, float size, int bounces = 0)
         {
             Orb orb = _orbs.Find(o => !o.Go.activeSelf);
             if (orb == null) _orbs.Add(orb = Create());
+            orb.Source = source;
             orb.Target = target;
             orb.Damage = damage;
             orb.Splash = splash;
@@ -97,22 +87,11 @@ namespace AuraSurvivors.Combat
 
         private Vector3 Hands(Orb orb) => _battle.Chest + orb.Direction * 0.85f;
 
-        private Transform Part(Transform parent, string name, Mesh mesh, Material material, float scale, Color? color)
+        private static Transform Part(Transform parent, string name, Mesh mesh, Material material, float scale, Color? color)
         {
-            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
-            go.transform.SetParent(parent, false);
-            go.transform.localScale = Vector3.one * scale;
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = go.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            if (color.HasValue)
-            {
-                var block = new MaterialPropertyBlock();
-                block.SetColor(ColorId, color.Value);
-                renderer.SetPropertyBlock(block);
-            }
-            return go.transform;
+            Transform part = VfxMeshes.Part(parent, name, mesh, material);
+            part.localScale = Vector3.one * scale;
+            return color.HasValue ? VfxMeshes.Tint(part, color.Value) : part;
         }
 
         private Orb Create()
@@ -121,8 +100,8 @@ namespace AuraSurvivors.Combat
             go.transform.SetParent(transform, false);
             var orb = new Orb { Go = go };
             // A malha da esfera tem diâmetro 1: a escala é o diâmetro.
-            orb.Core = Part(go.transform, "Miolo", _sphere, _assets.orbCore, 1.5f, _color);
-            orb.Halo = Part(go.transform, "Halo", _sphere, _assets.orbHalo, 3.4f, _color);
+            orb.Core = Part(go.transform, "Miolo", VfxMeshes.Sphere, _assets.orbCore, 1.5f, _color);
+            orb.Halo = Part(go.transform, "Halo", VfxMeshes.Sphere, _assets.orbHalo, 3.4f, _color);
 
             var orbit = new GameObject("Orbita").transform;
             orbit.SetParent(go.transform, false);
@@ -135,11 +114,11 @@ namespace AuraSurvivors.Combat
                     var spark = new GameObject("Faisca").AddComponent<LineRenderer>();
                     spark.transform.SetParent(orbit, false);
                     spark.useWorldSpace = false;
-                    spark.sharedMaterial = _assets.bolt;
+                    spark.sharedMaterial = _battle.Vfx.BoltMaterial;
                     spark.shadowCastingMode = ShadowCastingMode.Off;
                     spark.startColor = new Color(1f, 0.98f, 0.6f);
                     spark.endColor = new Color(1f, 0.85f, 0.1f, 0.2f);
-                    spark.widthMultiplier = 0.09f;
+                    spark.widthMultiplier = 0.2f;
                     spark.positionCount = 4;
                     orb.Crackles[i] = spark;
                 }
@@ -154,10 +133,10 @@ namespace AuraSurvivors.Combat
                     ring.transform.localRotation = Quaternion.Euler(i == 0 ? 65f : -65f, 0f, i * 40f);
                     ring.useWorldSpace = false;
                     ring.loop = true;
-                    ring.sharedMaterial = _assets.bolt;
+                    ring.sharedMaterial = _battle.Vfx.BoltMaterial;
                     ring.shadowCastingMode = ShadowCastingMode.Off;
                     ring.startColor = ring.endColor = new Color(0.75f, 1f, 1f);
-                    ring.widthMultiplier = 0.07f;
+                    ring.widthMultiplier = 0.18f;
                     ring.positionCount = 28;
                     for (int p = 0; p < 28; p++)
                     {
@@ -173,10 +152,10 @@ namespace AuraSurvivors.Combat
                 for (int i = 0; i < 6; i++)
                 {
                     float a = i * Mathf.PI * 2f / 6f;
-                    Transform shard = Part(orbit, "Cristal", _cube, _assets.orbCore, 1f, new Color(0.75f, 0.95f, 1f));
+                    Transform shard = Part(orbit, "Cristal", VfxMeshes.Crystal, _battle.Vfx.IceMaterial, 1f, null);
                     shard.localPosition = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 1.05f;
-                    shard.localRotation = Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 45f);
-                    shard.localScale = new Vector3(0.62f, 0.16f, 0.16f) * (i % 2 == 0 ? 1f : 0.75f);
+                    shard.localRotation = Quaternion.Euler(0f, -a * Mathf.Rad2Deg, -90f); // ponta para fora
+                    shard.localScale = new Vector3(0.17f, 0.42f, 0.17f) * (i % 2 == 0 ? 1f : 0.7f);
                 }
             }
             else
@@ -184,14 +163,14 @@ namespace AuraSurvivors.Combat
                 for (int i = 0; i < 5; i++)
                 {
                     float a = i * Mathf.PI * 2f / 5f;
-                    Transform stone = Part(orbit, "Pedra", _cube, _assets.rock, 0.34f + 0.1f * (i % 2), null);
+                    Transform stone = Part(orbit, "Pedra", VfxMeshes.Cube, _assets.rock, 0.34f + 0.1f * (i % 2), null);
                     stone.localPosition = new Vector3(Mathf.Cos(a), 0.35f * Mathf.Sin(a * 2f), Mathf.Sin(a)) * 1.15f;
                     stone.localRotation = Random.rotation;
                 }
             }
 
             var trail = go.AddComponent<TrailRenderer>();
-            trail.sharedMaterial = _assets.bolt;
+            trail.sharedMaterial = _battle.Vfx.BoltMaterial;
             trail.shadowCastingMode = ShadowCastingMode.Off;
             trail.time = _style == Style.Thunder ? 0.16f : _style == Style.Golden || _style == Style.Ice ? 0.22f : 0.3f;
             trail.minVertexDistance = 0.1f;
@@ -272,7 +251,7 @@ namespace AuraSurvivors.Combat
                 {
                     orb.Zapped.Add(passing);
                     _battle.Vfx.Lightning(position, passing.Position + Vector3.up * 0.6f, new Color(0.55f, 1f, 1f), 0.22f);
-                    _battle.Horde.Hit(passing, orb.Damage * 0.4f, Vector3.zero);
+                    _battle.Strike(orb.Source, passing, orb.Damage * 0.4f, Vector3.zero);
                 }
             }
 
@@ -294,7 +273,7 @@ namespace AuraSurvivors.Combat
             {
                 Vector3 away = enemy.Position - center;
                 away.y = 0f;
-                _battle.Horde.Hit(enemy, orb.Damage,
+                _battle.Strike(orb.Source, enemy, orb.Damage,
                     away.normalized * (_style == Style.Thunder ? 4f : _style == Style.Golden || _style == Style.Ice ? 6f : 11f));
             }
 
@@ -307,8 +286,9 @@ namespace AuraSurvivors.Combat
                 _battle.Vfx.Sparks(center, new Color(0.9f, 0.98f, 1f), 14, 9f, 0.16f);
                 Vector3 frost = center;
                 frost.y = _battle.Ground.Height(center.x, center.z) + 0.05f;
-                _battle.Vfx.Pool(frost, orb.Splash * 0.55f, new Color(0.6f, 0.9f, 1f, 0.45f), 0.9f);
+                _battle.Vfx.Frost(frost, orb.Splash * 0.6f, new Color(0.6f, 0.9f, 1f, 0.45f), 0.9f);
             }
+            orb.Source.Landed(center, orb.Splash, _near);
             GameAudio.Character(_id, "estouro", 0.6f, 0.1f);
             if (!Bounce(orb, center)) orb.Go.SetActive(false);
         }
@@ -323,6 +303,7 @@ namespace AuraSurvivors.Combat
             if (next == null) return false;
 
             orb.Bounces--;
+            if (orb.Source is GoldenOrb golden) orb.Damage *= golden.Growth;
             orb.Target = next;
             orb.Age = ChargeTime; // já está formada
             Vector3 way = next.Position - center;

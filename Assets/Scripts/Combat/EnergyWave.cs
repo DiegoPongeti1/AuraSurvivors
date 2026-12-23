@@ -159,14 +159,14 @@ namespace AuraSurvivors.Combat
             float radius = size * Mathf.Lerp(0.15f, 0.55f, Mathf.SmoothStep(0f, 1f, progress)) * pulse;
             _ball.position = hands;
             _ball.localScale = Vector3.one * radius * 2f;
-            Set(_renderers[2], Mathf.Clamp01(progress * 3f), 1.3f + progress);
+            Set(_renderers[2], Mathf.Clamp01(progress * 3f) * 0.85f, 1f + 0.35f * progress);
             _flare.position = hands;
-            _flare.localScale = Vector3.one * radius * 3.6f;
-            Set(_renderers[4], 0.35f * progress, 0.8f);
+            _flare.localScale = Vector3.one * radius * 2.8f;
+            Set(_renderers[4], 0.2f * progress, 0.7f);
 
             _light.enabled = true;
             _light.transform.position = hands;
-            _light.intensity = 1.5f + 3f * progress;
+            _light.intensity = 1f + 1.6f * progress;
 
             // Partículas nascem em volta e "caem" na esfera.
             for (int i = 0; i < 2; i++)
@@ -198,18 +198,18 @@ namespace AuraSurvivors.Combat
             Set(_renderers[1], fade, 1.6f, reach);
 
             _ball.position = hands;
-            _ball.localScale = Vector3.one * r * 2.6f;
-            Set(_renderers[2], fade, 1.8f);
+            _ball.localScale = Vector3.one * r * 1.9f; // menor que o corpo: o herói precisa continuar visível
+            Set(_renderers[2], fade * 0.85f, 1.2f);
             _tip.position = hands + direction * reach;
             _tip.localScale = Vector3.one * r * 3.0f;
             Set(_renderers[3], fade, 1.6f);
             _flare.position = hands;
-            _flare.localScale = Vector3.one * r * 5f;
-            Set(_renderers[4], 0.3f * fade, 0.9f);
+            _flare.localScale = Vector3.one * r * 3.2f;
+            Set(_renderers[4], 0.16f * fade, 0.7f);
 
             _light.enabled = true;
             _light.transform.position = hands + direction * Mathf.Min(reach, 2.5f);
-            _light.intensity = 6f * fade;
+            _light.intensity = 3f * fade;
             _light.range = 9f;
 
             // Faíscas espirrando do feixe e da ponta.

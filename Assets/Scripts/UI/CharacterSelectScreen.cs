@@ -36,6 +36,7 @@ namespace AuraSurvivors.UI
         private readonly Text[] _formTexts = new Text[4];
         private readonly Text[] _abilityNames = new Text[3];
         private readonly Text[] _abilityTexts = new Text[3];
+        private readonly Image[] _abilityIcons = new Image[3];
 
         private CharacterDefinition[] _characters;
         private Text _name, _title, _description, _chooseLabel;
@@ -165,8 +166,18 @@ namespace AuraSurvivors.UI
             Row(panel, 568f, 30f, 21, Color.white, FontStyle.Bold).text = "HABILIDADES  (a 1ª já vem; as outras, subindo de nível)";
             for (int i = 0; i < _abilityNames.Length; i++)
             {
-                _abilityNames[i] = Row(panel, 604f + i * 66f, 28f, 21, Color.white, FontStyle.Bold);
-                _abilityTexts[i] = Row(panel, 632f + i * 66f, 26f, 17, Muted);
+                var high = new Vector2(0f, 1f);
+                Image tile = UiFactory.Box("Golpe", panel, new Color(0.115f, 0.095f, 0.20f), 12);
+                tile.rectTransform.Place(high, high, new Vector2(0f, -606f - i * 74f), new Vector2(54f, 54f));
+                _abilityIcons[i] = UiFactory.Image("Icone", tile.transform, null, Color.white);
+                _abilityIcons[i].rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(38f, 38f));
+                _abilityNames[i] = Row(panel, 602f + i * 74f, 28f, 21, Color.white, FontStyle.Bold);
+                _abilityTexts[i] = Row(panel, 630f + i * 74f, 38f, 16, Muted);
+                foreach (Text text in new[] { _abilityNames[i], _abilityTexts[i] })
+                {
+                    text.rectTransform.anchoredPosition += new Vector2(68f, 0f);
+                    text.rectTransform.sizeDelta -= new Vector2(68f, 0f);
+                }
             }
         }
 
@@ -229,6 +240,8 @@ namespace AuraSurvivors.UI
             {
                 _abilityNames[i].text = character.abilities[i].name;
                 _abilityTexts[i].text = character.abilities[i].description;
+                _abilityIcons[i].sprite = UiIcons.Get($"{character.id}_{i}");
+                _abilityIcons[i].color = character.auraColor;
             }
 
             RefreshChoice();

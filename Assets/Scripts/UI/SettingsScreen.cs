@@ -183,6 +183,8 @@ namespace AuraSurvivors.UI
                 d => Now().antialias = Wrap(Now().antialias + d, 3));
             Choice(page, "Vegetação", () => plants[Now().vegetation], d => Now().vegetation = Wrap(Now().vegetation + d, 3));
             Choice(page, "Mostrar FPS", () => Now().showFps ? "Sim" : "Não", _ => Now().showFps = !Now().showFps);
+            Choice(page, "Brilho e cores de cinema", () => Now().glow ? "Ligado" : "Desligado", _ => Now().glow = !Now().glow);
+            Choice(page, "Números de dano", () => Now().damageNumbers ? "Sim" : "Não", _ => Now().damageNumbers = !Now().damageNumbers);
         }
 
         private void BuildAudio(Page page)
@@ -215,14 +217,17 @@ namespace AuraSurvivors.UI
             Bar(page, "Tremor da câmera", 0, 10, () => Now().shake * 10f, v => Now().shake = v / 10f,
                 steps => Mathf.RoundToInt(steps * 10f) + "%");
 
+            Choice(page, "Aura infinita (para testar as formas)", () => Now().endlessAura ? "Ligada" : "Desligada",
+                _ => Now().endlessAura = !Now().endlessAura);
+
             const string keys =
                 "Andar para frente / de ré\nVirar\nAndar devagar\nPular\nTransformar\nVisão panorâmica / de cima\nAproximar e afastar\nPausar";
             const string keyboard =
                 "W / S  ou  setas\nA / D  ou  setas\nShift\nEspaço\nT\nV\nRoda do mouse\nEsc";
             var top = new Vector2(0f, 1f);
-            Column(page, "TECLAS", new Vector2(-520f, 40f), 24, _accent, 40f);
-            Column(page, keys, new Vector2(-520f, -10f), 24, new Color(0.82f, 0.80f, 0.92f), 300f);
-            Column(page, keyboard, new Vector2(20f, -10f), 24, Color.white, 300f);
+            Column(page, "TECLAS", new Vector2(-520f, 28f), 24, _accent, 40f);
+            Column(page, keys, new Vector2(-520f, -18f), 24, new Color(0.82f, 0.80f, 0.92f), 300f);
+            Column(page, keyboard, new Vector2(20f, -18f), 24, Color.white, 300f);
             Column(page, "Os golpes saem sozinhos. Ainda não é possível trocar as teclas.", new Vector2(-520f, -290f), 20,
                 new Color(1f, 1f, 1f, 0.55f), 30f);
 
@@ -299,7 +304,7 @@ namespace AuraSurvivors.UI
             var button = image.gameObject.AddComponent<Button>();
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             ColorBlock colors = button.colors;
-            colors.normalColor = new Color(1f, 1f, 1f, 0.08f);
+            colors.normalColor = new Color(0.16f, 0.13f, 0.28f, 1f);
             colors.highlightedColor = colors.selectedColor = new Color(_accent.r, _accent.g, _accent.b, 0.55f);
             colors.pressedColor = _accent;
             button.colors = colors;

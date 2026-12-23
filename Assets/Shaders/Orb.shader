@@ -48,14 +48,14 @@ Shader "AuraSurvivors/Orb"
             {
                 float3 view = normalize(_WorldSpaceCameraPos - input.positionWS);
                 float facing = saturate(dot(normalize(input.normalWS), view));
-                if (_Halo > 0.5) return half4(_Color.rgb, pow(facing, 2.6) * 0.6 * _Color.a);
+                if (_Halo > 0.5) return half4(_Color.rgb * 1.25, pow(facing, 2.6) * 0.6 * _Color.a);
 
                 float3 p = input.local * 13.0;
                 float swirl = sin(p.x + _Time.y * 11.0 + sin(p.y)) * sin(p.y - _Time.y * 8.0 + sin(p.z))
                             * sin(p.z + _Time.y * 9.0);
                 float3 color = lerp(_Color.rgb, float3(1.0, 0.98, 0.9), pow(facing, 2.2) * 0.85);
                 color += _Color.rgb * swirl * 0.7;
-                return half4(color, saturate(0.75 + 0.25 * facing + swirl * 0.3));
+                return half4(color * 1.7, saturate(0.75 + 0.25 * facing + swirl * 0.3)); // HDR: o bloom pega
             }
             ENDHLSL
         }

@@ -28,7 +28,7 @@ MonoBehaviour:
   - name: "Orbe do Trov\xE3o"
     description: "Esfera el\xE9trica que persegue o alvo e solta arcos no caminho."
   - name: "Passo Rel\xE2mpago"
-    description: "Correndo, deixa um rastro el\xE9trico que fulmina quem vem atr\xE1s."
+    description: "Correndo, deixa um rastro el\xE9trico e solta arcos em quem estiver perto."
   - name: "C\xE9u em F\xFAria"
     description: "Chuva de rel\xE2mpagos em \xE1rea ao redor."
   transformations:

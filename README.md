@@ -27,10 +27,44 @@ necessário para alterá-los.
 As vozes vêm do [Warrior Voice Pack](https://johncarroll.itch.io/warrior-voice-pack), de John Carroll
 (CC0).
 
+## Ferramentas de conferência
+
+Rodam na Unity, sem abrir o jogo (feche o projeto no Editor antes):
+
+```powershell
+./Tools/vistoria.ps1 fotos -Filtro "menu,telas,fogo_Kael"
+./Tools/vistoria.ps1 equilibrio -Filtro "Kael,Vargo,fogo,1" -Segundos 30
+./Tools/unity.ps1 AuraSurvivors.EditorTools.EnemyBuilder.Refresh
+```
+
+`fotos` fotografa as telas e o combate; `equilibrio` põe um robô para jogar partidas aceleradas
+(personagens, mapa `fogo`/`neve` e modo `0`/`1`/`2`) e anota tempo, nível, abates e dano por golpe. O
+último comando leva para os mapas os números dos inimigos, definidos em `EnemyBuilder.cs`.
+
 ## Como jogar
 
-Sobreviva o máximo que puder. Os golpes (a começar pela orbe de energia) saem sozinhos; os inimigos abatidos deixam cristais de
-experiência, e a cada nível você escolhe uma de três melhorias.
+Sobreviva o máximo que puder. Os golpes (a começar pela orbe de energia) saem sozinhos; os inimigos
+abatidos deixam cristais de experiência, e a cada nível você escolhe uma de três melhorias. No nível 5
+cada golpe **desperta** e ganha um efeito próprio.
+
+Os inimigos fortes avisam antes de bater: saia da marca no chão. De tempos em tempos vem um chefe,
+que deixa cura e muitos cristais.
+
+**Transformação:** a barra fina abaixo da vida é a aura. Cada forma dá mais dano e gasta a barra mais
+depressa; abater inimigos a enche de novo, e quando ela acaba o personagem volta à forma base. Em
+**Configurações → Controles**, "Aura infinita" desliga esse gasto.
+
+## Modos
+
+Escolhidos ao clicar em **Jogar**, junto com o mapa. O melhor tempo é guardado por mapa e modo.
+
+| Modo | O que muda |
+|---|---|
+| Fácil | menos inimigos, golpes mais fracos, mais cura, avisos mais longos |
+| Médio | a referência do equilíbrio |
+| Difícil | horda maior e mais rápida, o dobro de elites, chefes mais duros, menos cura, avisos curtos |
+
+Os números ficam em [Difficulty.cs](Assets/Scripts/Game/Difficulty.cs).
 
 ## Controles
 

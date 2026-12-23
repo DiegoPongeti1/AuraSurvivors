@@ -86,6 +86,8 @@ namespace AuraSurvivors.UI
             string playerSettings = PlayerPrefs.GetString(GameSettings.Key, "");
             bool playerSound = GameAudio.Enabled;
             GameSettings.Reset();
+            int playerMode = Difficulty.Index;
+            Difficulty.Practice = true; // as partidas do teste não viram recorde
 
             // Mouse e teclado de verdade são ignorados para não atrapalhar o teste.
             foreach (InputDevice real in InputSystem.devices.Where(d => d is Mouse || d is Keyboard).ToArray())
@@ -106,6 +108,7 @@ namespace AuraSurvivors.UI
             // O teste troca o personagem escolhido; guarda a escolha do jogador para devolver depois.
             string playerChoice = PlayerPrefs.GetString(CharacterSelectScreen.SaveKey, "");
             yield return TestSettings(menu);
+            GameSettings.Current.endlessAura = true; // as formas são testadas em sequência, sem gastar a barra
             yield return TestSelection(menu);
             yield return TestMap(menu);
 
@@ -118,6 +121,7 @@ namespace AuraSurvivors.UI
             if (playerSettings.Length > 0) PlayerPrefs.SetString(GameSettings.Key, playerSettings);
             else PlayerPrefs.DeleteKey(GameSettings.Key);
             GameAudio.Enabled = playerSound;
+            Difficulty.Index = playerMode;
             PlayerPrefs.Save();
             Log($"resultado: {_failures} falha(s), {_errors} erro(s)");
             Log("clicando em SAIR");
@@ -187,6 +191,14 @@ namespace AuraSurvivors.UI
             string chosen = PlayerPrefs.GetString(CharacterSelectScreen.SaveKey);
             yield return Click(menu.Buttons[PlayIndex]);
             Check(menu.MapsOpen && menu.MapButtons.Count == 2, "JOGAR abre a escolha entre os 2 mapas");
+            Check(menu.ModeButtons.Count == 3, "há 3 modos de jogo");
+            for (int mode = 0; mode < menu.ModeButtons.Count; mode++)
+            {
+                yield return Click(menu.ModeButtons[mode]);
+                Check(Difficulty.Index == mode, "escolhe o modo " + Difficulty.All[mode].Name);
+                if (mode == 2) yield return Capture("escolha_dificil.png");
+            }
+            yield return Click(menu.ModeButtons[1]);
             yield return Capture("escolha_mapa.png");
             yield return Click(menu.MapBackButton);
             Check(!menu.MapsOpen, "VOLTAR fecha a escolha de mapa");
@@ -564,6 +576,63 @@ namespace AuraSurvivors.UI
             Check(combat.Orbs.Exploded > 0, $"as orbes voam e estouram ({combat.Orbs.Exploded})");
         }
 
+        /// <summary>Sem a aura infinita, a barra se gasta, derruba a forma ao acabar e impede despertar vazia.</summary>
+        private IEnumerator TestAura(GameSession session)
+        {
+            PlayerTransformation power = session.Transformation;
+            session.Combat.Horde.Clear();
+            yield return Fight(session, 0.5f);
+            for (int i = 0; i <= power.LastForm && power.Form != 0; i++)
+            {
+                yield return Tap(Key.T);
+                while (session.Player.Busy) yield return null;
+            }
+            GameSettings.Current.endlessAura = false;
+            power.Charge(1f);
+            yield return Tap(Key.T);
+            while (session.Player.Busy) yield return null;
+            float full = power.Aura;
+            yield return new WaitForSecondsRealtime(2f);
+            Check(power.Form == 1 && power.Aura < full - 0.02f, $"transformado, a aura se gasta ({full:0.00} para {power.Aura:0.00})");
+            for (float time = 0f; time < 12f && power.Form > 0; time += Time.unscaledDeltaTime)
+            {
+                if (session.CombatHud.ChoosingUpgrade) yield return Tap(Key.Digit1);
+                else { Time.timeScale = 12f; yield return null; }
+            }
+            Time.timeScale = 1f;
+            Check(power.Form == 0, "sem aura, volta à forma base");
+            yield return Tap(Key.T);
+            Check(power.Form == 0, "com a barra vazia o T não transforma");
+            power.Charge(1f);
+            yield return Tap(Key.T);
+            Check(power.Form == 1, "com a barra cheia transforma de novo");
+            while (session.Player.Busy) yield return null;
+            GameSettings.Current.endlessAura = true;
+        }
+
+        /// <summary>O chefe do mapa aparece, ataca, apanha e deixa a recompensa.</summary>
+        private IEnumerator TestBoss(GameSession session, string picture)
+        {
+            CombatDirector combat = session.Combat;
+            combat.Horde.Clear();
+            yield return Place(session.Player, Vector3.zero);
+            combat.Horde.SummonBoss();
+            Enemy boss = combat.Horde.Boss;
+            Check(boss != null && boss.Type.Boss, "o chefe aparece: " + (boss != null ? boss.Type.title : "nenhum"));
+            if (boss == null) yield break;
+            int attacks = combat.Horde.Attacks.Fired + combat.Horde.Attacks.Bursts;
+            yield return Fight(session, 5f);
+            yield return Capture(picture);
+            yield return Fight(session, 4f);
+            Check(combat.Horde.Attacks.Fired + combat.Horde.Attacks.Bursts > attacks, "o chefe ataca");
+            Check(boss.Health < boss.MaxHealth, "os golpes ferem o chefe");
+            if (boss.Alive) combat.Horde.Hit(boss, 1e8f, Vector3.zero);
+            yield return Fight(session, 1.5f);
+            Check(combat.Horde.BossesDefeated > 0 && combat.Horde.Boss == null, "o chefe cai");
+            combat.Horde.Clear();
+            while (session.CombatHud.ChoosingUpgrade || combat.PendingChoices > 0) yield return Tap(Key.Digit1);
+        }
+
         private IEnumerator TestCombat(GameSession session)
         {
             CombatDirector combat = session.Combat;
@@ -589,6 +658,8 @@ namespace AuraSurvivors.UI
 
             yield return LevelUp(session, "melhorias.png");
             yield return TestAttacks(session, "combate.png");
+            yield return TestAura(session);
+            yield return TestBoss(session, "chefe_fogo.png");
 
             combat.Horde.Clear();
             for (int i = 0; i < 20 && !combat.Hero.Dead; i++)
@@ -689,6 +760,10 @@ namespace AuraSurvivors.UI
             session.Combat.Horde.SpawningEnabled = true;
             yield return Fight(session, 6f);
             yield return Capture("neve_combate.png");
+            foreach (string type in new[] { "Gelido", "RastejanteGelido", "Espreitador", "Bruto", "DemonioDeGelo" })
+                Check(session.Combat.Horde.Type(type) != null, "o Vale das Neves tem " + type);
+            session.Combat.Hero.Grow(20000f);
+            yield return TestBoss(session, "chefe_neve.png");
             for (int form = 1; form <= session.Transformation.LastForm; form++)
             {
                 yield return Tap(Key.T);
