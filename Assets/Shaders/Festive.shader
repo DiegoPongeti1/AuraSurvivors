@@ -63,6 +63,7 @@ Shader "AuraSurvivors/Festive"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
             #include "Procedural.hlsl"
+            #include "PowerLights.hlsl"
 
             struct Attributes
             {
@@ -100,7 +101,8 @@ Shader "AuraSurvivors/Festive"
             // Recorta, em pontilhado, o que está entre a câmera e o personagem.
             void SeeThrough(float3 positionWS, float2 pixel)
             {
-                if (_SeeThroughTarget.w < 0.5) return;
+                // O que está rente ao chão não tapa ninguém.
+                if (_SeeThroughTarget.w < 0.5 || positionWS.y < _SeeThroughTarget.y - 0.9) return;
                 float3 toTarget = _SeeThroughTarget.xyz - _WorldSpaceCameraPos;
                 float distanceToTarget = length(toTarget);
                 float3 direction = toTarget / distanceToTarget;
@@ -179,6 +181,7 @@ Shader "AuraSurvivors/Festive"
                 float blink = 0.5 + 0.5 * sin(_Time.y * 3.1 + input.phase * 6.2832);
                 blink = lerp(1.0, 0.25 + 1.1 * blink * blink, saturate(_Pulse));
                 color += _EmissionColor.rgb * blink;
+                color += albedo * PowerLights(input.positionWS, normal);
                 color = lerp(color, MixFog(color, input.fog), _FogAmount);
                 return half4(color, 1);
             }

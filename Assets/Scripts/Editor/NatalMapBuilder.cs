@@ -142,7 +142,7 @@ namespace AuraSurvivors.EditorTools
 
             BuildAtmosphere(world);
             var rock = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Environment/rocha_escura.mat");
-            MapBuilder.BuildSession(OnGround(0f, -3f, 0.2f), rock != null ? rock : _materials["pedra"]);
+            MapBuilder.BuildSession(OnGround(0f, -3f, 0.2f), rock != null ? rock : _materials["pedra"], true);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();

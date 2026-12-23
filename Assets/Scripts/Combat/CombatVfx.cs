@@ -5,22 +5,18 @@ using Random = UnityEngine.Random;
 
 namespace AuraSurvivors.Combat
 {
-    /// <summary>Raios, anéis de impacto, poças de magma e faíscas, todos reaproveitados.</summary>
+    /// <summary>Raios, faíscas, marcas no chão, estacas de gelo e clarões, todos reaproveitados.</summary>
     public sealed class CombatVfx : MonoBehaviour
     {
-        private const int RingSegments = 48;
+        private static readonly int LightPositions = Shader.PropertyToID("_PowerLightPosition");
+        private static readonly int LightColors = Shader.PropertyToID("_PowerLightColor");
+        private static readonly int LightCount = Shader.PropertyToID("_PowerLightCount");
 
         private sealed class Bolt { public LineRenderer Line; public float Age, Life; public Color Color; }
 
-        private sealed class Disc
-        {
-            public GameObject Go;
-            public Mesh Mesh;
-            public float Age, Life, Radius;
-            public Color Color;
-            public bool Ring;
-            public Vector3 Center;
-        }
+        private sealed class Spike { public Transform Root; public Vector3 Base; public float Age, Life, Size; }
+
+        private struct Flash { public Vector3 Position; public Color Color; public float Range, Age, Life; }
 
         /// <summary>Um bastão de luz rodando, com duas "sombras" atrás que dão o borrão do giro.</summary>
         private sealed class Staff
@@ -33,7 +29,11 @@ namespace AuraSurvivors.Combat
 
         private readonly List<Staff> _staffs = new List<Staff>();
         private readonly List<Bolt> _bolts = new List<Bolt>();
-        private readonly List<Disc> _discs = new List<Disc>();
+        private readonly List<GroundDisc> _discs = new List<GroundDisc>();
+        private readonly List<Spike> _spikes = new List<Spike>();
+        private readonly Flash[] _lights = new Flash[8];
+        private readonly Vector4[] _lightPositions = new Vector4[8], _lightColors = new Vector4[8];
+        private Material _groundMaterial, _glowMaterial;
         private CombatAssets _assets;
         private ArenaGround _ground;
         private ParticleSystem _sparks;
@@ -42,10 +42,22 @@ namespace AuraSurvivors.Combat
         /// <summary>O visual da Onda Celeste (criado no primeiro uso).</summary>
         public EnergyWave Wave => _wave != null ? _wave : (_wave = EnergyWave.Create(transform, _assets.beam != null ? _assets.beam : _assets.glow));
 
+        /// <summary>Raios e rastros, com brilho acima do branco para o bloom pegar.</summary>
+        public Material BoltMaterial { get; private set; }
+        /// <summary>Cristal de gelo translúcido (estacas e lâminas).</summary>
+        public Material IceMaterial { get; private set; }
+
         public void Init(CombatAssets assets, ArenaGround ground)
         {
             _assets = assets;
             _ground = ground;
+            _groundMaterial = new Material(Resources.Load<Shader>("GroundFx"));
+            _glowMaterial = new Material(assets.glow);
+            _glowMaterial.SetFloat("_Intensity", 2.2f);
+            BoltMaterial = new Material(Resources.Load<Shader>("Bolt"));
+            IceMaterial = new Material(Resources.Load<Shader>("Gem"));
+            IceMaterial.SetColor("_Color", new Color(0.42f, 0.78f, 1f));
+            IceMaterial.SetFloat("_Glow", 0.55f);
             _sparks = CreateSparks();
         }
 
@@ -61,12 +73,12 @@ namespace AuraSurvivors.Combat
             main.startLifetime = 0.5f;
             main.startSpeed = 0f;
             main.gravityModifier = 0.8f;
-            main.maxParticles = 1200;
+            main.maxParticles = 2500;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var emission = system.emission;
             emission.enabled = false;
             var renderer = go.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = _assets.glow;
+            renderer.sharedMaterial = _glowMaterial;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             system.Play();
             return system;
@@ -98,7 +110,7 @@ namespace AuraSurvivors.Combat
             {
                 var line = new GameObject("Raio").AddComponent<LineRenderer>();
                 line.transform.SetParent(transform, false);
-                line.sharedMaterial = _assets.bolt;
+                line.sharedMaterial = BoltMaterial;
                 line.shadowCastingMode = ShadowCastingMode.Off;
                 line.useWorldSpace = true;
                 line.numCapVertices = 2;
@@ -116,7 +128,7 @@ namespace AuraSurvivors.Combat
                 if (i > 0 && i < points - 1) point += Random.insideUnitSphere * jag;
                 bolt.Line.SetPosition(i, point);
             }
-            bolt.Line.widthMultiplier = width;
+            bolt.Line.widthMultiplier = width * 1.9f; // a claridade em volta do miolo ocupa a maior parte
             bolt.Color = color;
             bolt.Age = 0f;
             bolt.Life = 0.18f;
@@ -137,7 +149,7 @@ namespace AuraSurvivors.Combat
                 {
                     var line = new GameObject("Bastao").AddComponent<LineRenderer>();
                     line.transform.SetParent(transform, false);
-                    line.sharedMaterial = _assets.bolt;
+                    line.sharedMaterial = BoltMaterial;
                     line.shadowCastingMode = ShadowCastingMode.Off;
                     line.useWorldSpace = true;
                     line.numCapVertices = 4;
@@ -169,116 +181,120 @@ namespace AuraSurvivors.Combat
                 LineRenderer line = staff.Lines[i];
                 for (int p = 0; p < 5; p++)
                     line.SetPosition(p, center + way * (staff.Radius * (p / 2f - 1f)));
-                line.widthMultiplier = 0.34f - 0.07f * i;
+                line.widthMultiplier = 0.62f - 0.12f * i;
                 Color color = staff.Color;
                 color.a = (i == 0 ? 1f : 0.45f / i) * Mathf.Clamp01((1f - progress) * 4f);
                 line.startColor = line.endColor = color;
             }
         }
 
-        // ------------------------------------------------------------ anéis e poças
+        // ------------------------------------------------------------ chão
 
         /// <summary>Onda que se abre no chão.</summary>
         public void Ring(Vector3 center, float radius, Color color, float life = 0.35f) =>
-            Show(center, radius, color, life, true);
+            Show(GroundStyle.Shockwave, center, radius * 1.15f, color, life + 0.1f);
 
-        /// <summary>Poça incandescente que fica ardendo.</summary>
+        /// <summary>Poça de magma que fica ardendo.</summary>
         public void Pool(Vector3 center, float radius, Color color, float life) =>
-            Show(center, radius, color, life, false);
+            Show(GroundStyle.Magma, center, radius * 1.25f, color, life);
 
-        private void Show(Vector3 center, float radius, Color color, float life, bool ring)
+        /// <summary>Placa de gelo sobre o chão.</summary>
+        public void Frost(Vector3 center, float radius, Color color, float life) =>
+            Show(GroundStyle.Frost, center, radius * 1.2f, color, life);
+
+        /// <summary>Marca de raio: riscos acesos que se apagam depressa.</summary>
+        public void Scorch(Vector3 center, float radius, Color color, float life = 0.7f) =>
+            Show(GroundStyle.Scorch, center, radius, color, life);
+
+        /// <summary>Área de perigo que vai se enchendo até o golpe.</summary>
+        public GroundDisc Warning(Vector3 center, float radius, Color color, float delay) =>
+            Show(GroundStyle.Warning, center, radius, color, delay);
+
+        /// <summary>Campo que acompanha alguém (nevasca, couraça); chame Renew para mantê-lo aceso.</summary>
+        public GroundDisc Field(Transform around, float radius, Color color, float life) =>
+            Show(GroundStyle.Field, around.position, radius, color, life, around);
+
+        private GroundDisc Show(GroundStyle style, Vector3 center, float radius, Color color, float life, Transform follow = null)
         {
-            Disc disc = _discs.Find(d => !d.Go.activeSelf);
-            if (disc == null)
-            {
-                var go = new GameObject("Disco", typeof(MeshFilter), typeof(MeshRenderer));
-                go.transform.SetParent(transform, false);
-                var mesh = BuildMesh();
-                go.GetComponent<MeshFilter>().sharedMesh = mesh;
-                var renderer = go.GetComponent<MeshRenderer>();
-                renderer.sharedMaterial = _assets.glow;
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-                disc = new Disc { Go = go, Mesh = mesh };
-                _discs.Add(disc);
-            }
-            disc.Center = center;
-            disc.Radius = radius;
-            disc.Color = color;
-            disc.Life = life;
-            disc.Age = 0f;
-            disc.Ring = ring;
-            disc.Go.SetActive(true);
-            Shape(disc);
+            GroundDisc disc = _discs.Find(d => !d.Active);
+            if (disc == null) _discs.Add(disc = new GroundDisc(transform, _groundMaterial));
+            disc.Show(_ground, style, center, radius, color, life, follow);
+            return disc;
         }
 
-        private static Mesh BuildMesh()
-        {
-            // Três círculos concêntricos: interior, crista e borda.
-            const int stride = RingSegments + 1;
-            var mesh = new Mesh { name = "Disco" };
-            var vertices = new Vector3[stride * 3];
-            var uv = new Vector2[stride * 3];
-            for (int i = 0; i < uv.Length; i++) uv[i] = new Vector2(0.5f, 0.5f);
-            var triangles = new int[RingSegments * 12];
-            int t = 0;
-            for (int band = 0; band < 2; band++)
-                for (int s = 0; s < RingSegments; s++)
-                {
-                    int a = band * stride + s, b = a + stride;
-                    triangles[t++] = a; triangles[t++] = b; triangles[t++] = b + 1;
-                    triangles[t++] = a; triangles[t++] = b + 1; triangles[t++] = a + 1;
-                }
-            mesh.vertices = vertices;
-            mesh.uv = uv;
-            mesh.triangles = triangles;
-            mesh.MarkDynamic();
-            return mesh;
-        }
+        // ------------------------------------------------------------ estacas de gelo
 
-        private void Shape(Disc disc)
+        /// <summary>Cristais que rompem o chão em volta do ponto e depois afundam.</summary>
+        public void Spikes(Vector3 center, float radius, int count, float life)
         {
-            const int stride = RingSegments + 1;
-            float progress = disc.Age / disc.Life;
-            float radius, inner, middle;
-            float alpha, centerAlpha;
-            if (disc.Ring)
+            for (int i = 0; i < count; i++)
             {
-                radius = disc.Radius * Mathf.Sqrt(Mathf.Clamp01(progress * 1.25f));
-                inner = 0.55f;
-                middle = 0.86f;
-                alpha = 1f - progress;
-                centerAlpha = 0f;
-            }
-            else
-            {
-                radius = disc.Radius * Mathf.Clamp01(disc.Age * 6f);
-                inner = 0.05f;
-                middle = 0.6f;
-                alpha = Mathf.Clamp01((disc.Life - disc.Age) / 0.8f) * (0.75f + 0.25f * Mathf.Sin(disc.Age * 11f));
-                centerAlpha = alpha * 0.85f;
-            }
-
-            var vertices = new Vector3[stride * 3];
-            var colors = new Color[stride * 3];
-            for (int s = 0; s < stride; s++)
-            {
-                float angle = s * Mathf.PI * 2f / RingSegments;
+                Spike spike = _spikes.Find(s => !s.Root.gameObject.activeSelf);
+                if (spike == null)
+                    _spikes.Add(spike = new Spike { Root = VfxMeshes.Part(transform, "Estaca", VfxMeshes.Crystal, IceMaterial) });
+                float angle = (i + Random.Range(-0.3f, 0.3f)) * Mathf.PI * 2f / count;
                 var way = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                for (int band = 0; band < 3; band++)
-                {
-                    float scale = band == 0 ? inner : band == 1 ? middle : 1f;
-                    Vector3 p = disc.Center + way * (radius * scale);
-                    p.y = _ground.Height(p.x, p.z) + 0.12f;
-                    int i = band * stride + s;
-                    vertices[i] = p;
-                    Color color = disc.Color;
-                    color.a *= band == 0 ? centerAlpha : band == 1 ? alpha : 0f;
-                    colors[i] = color;
-                }
+                Vector3 point = center + way * (radius * Mathf.Sqrt(Random.Range(0.25f, 1f)));
+                point.y = _ground.Height(point.x, point.z);
+                spike.Base = point;
+                spike.Size = Random.Range(0.55f, 1.15f) * Mathf.Clamp(radius * 0.32f, 0.6f, 1.4f);
+                spike.Age = -Random.Range(0f, 0.08f);
+                spike.Life = life * Random.Range(0.8f, 1.2f);
+                spike.Root.rotation = Quaternion.Euler(way.z * 22f, Random.value * 360f, -way.x * 22f);
+                spike.Root.localScale = Vector3.zero;
+                spike.Root.gameObject.SetActive(true);
             }
-            disc.Mesh.vertices = vertices;
-            disc.Mesh.colors = colors;
-            disc.Mesh.RecalculateBounds();
+        }
+
+        private static void Grow(Spike spike, float deltaTime)
+        {
+            spike.Age += deltaTime;
+            if (spike.Age >= spike.Life)
+            {
+                spike.Root.gameObject.SetActive(false);
+                return;
+            }
+            float up = Mathf.Clamp01(spike.Age / 0.09f) * Mathf.Clamp01((spike.Life - spike.Age) / 0.25f);
+            spike.Root.localScale = new Vector3(0.26f, 0.95f * up, 0.26f) * spike.Size;
+            spike.Root.position = spike.Base + spike.Root.up * (spike.Size * (0.75f * up - 0.35f));
+        }
+
+        // ------------------------------------------------------------ luzes
+
+        /// <summary>
+        /// Clarão que ilumina chão, plantas e inimigos. São luzes próprias dos shaders do jogo
+        /// (PowerLights.hlsl): no máximo oito, as mais fortes do momento.
+        /// </summary>
+        public void Light(Vector3 position, Color color, float range, float life)
+        {
+            int slot = 0;
+            float weakest = float.MaxValue;
+            for (int i = 0; i < _lights.Length; i++)
+            {
+                float left = _lights[i].Life <= 0f ? 0f : (1f - _lights[i].Age / _lights[i].Life) * _lights[i].Color.maxColorComponent;
+                if (left < weakest) { weakest = left; slot = i; }
+            }
+            _lights[slot] = new Flash { Position = position, Color = color, Range = range, Life = life };
+        }
+
+        private void Shine(float deltaTime)
+        {
+            int count = 0;
+            for (int i = 0; i < _lights.Length; i++)
+            {
+                Flash light = _lights[i];
+                if (light.Life <= 0f) continue;
+                light.Age += deltaTime;
+                if (light.Age >= light.Life) light.Life = 0f;
+                _lights[i] = light;
+                if (light.Life <= 0f) continue;
+                float left = 1f - light.Age / light.Life;
+                _lightPositions[count] = new Vector4(light.Position.x, light.Position.y, light.Position.z, light.Range);
+                _lightColors[count++] = light.Color * (left * left);
+            }
+            Shader.SetGlobalVectorArray(LightPositions, _lightPositions);
+            Shader.SetGlobalVectorArray(LightColors, _lightColors);
+            Shader.SetGlobalFloat(LightCount, count);
         }
 
         private void Update()
@@ -306,18 +322,19 @@ namespace AuraSurvivors.Combat
                     foreach (LineRenderer line in staff.Lines) line.enabled = false;
                 else Turn(staff);
             }
-            foreach (Disc disc in _discs)
-            {
-                if (!disc.Go.activeSelf) continue;
-                disc.Age += deltaTime;
-                if (disc.Age >= disc.Life) disc.Go.SetActive(false);
-                else Shape(disc);
-            }
+            foreach (GroundDisc disc in _discs)
+                if (disc.Active) disc.Tick(_ground, deltaTime);
+            foreach (Spike spike in _spikes)
+                if (spike.Root.gameObject.activeSelf) Grow(spike, deltaTime);
+            Shine(deltaTime);
         }
 
         private void OnDestroy()
         {
-            foreach (Disc disc in _discs) Destroy(disc.Mesh);
+            foreach (GroundDisc disc in _discs) disc.Destroy();
+            foreach (Material material in new[] { _groundMaterial, _glowMaterial, BoltMaterial, IceMaterial })
+                if (material != null) Destroy(material);
+            Shader.SetGlobalFloat(LightCount, 0f);
         }
     }
 }

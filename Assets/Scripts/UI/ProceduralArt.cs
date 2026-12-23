@@ -75,6 +75,57 @@ namespace AuraSurvivors.UI
             });
         }
 
+        private static Sprite Sliced(int size, Vector4 border, Func<float, float, Color> shade)
+        {
+            Sprite made = Make(size, size, shade);
+            return Sprite.Create(made.texture, made.rect, new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
+        }
+
+        private static float RoundedDistance(float x, float y, int size, float radius)
+        {
+            float dx = Mathf.Abs(x - 0.5f) * size - (size * 0.5f - radius), dy = Mathf.Abs(y - 0.5f) * size - (size * 0.5f - radius);
+            return new Vector2(Mathf.Max(dx, 0f), Mathf.Max(dy, 0f)).magnitude + Mathf.Min(Mathf.Max(dx, dy), 0f) - radius;
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<(int, int), Sprite> Shared =
+            new System.Collections.Generic.Dictionary<(int, int), Sprite>();
+
+        /// <summary>Retângulo de cantos redondos que estica sem deformar (Image.Type.Sliced).</summary>
+        public static Sprite Rounded(int radius)
+        {
+            if (Shared.TryGetValue((radius, 0), out Sprite made) && made != null) return made;
+            int size = radius * 2 + 4;
+            return Shared[(radius, 0)] = Sliced(size, Vector4.one * (radius + 1), (x, y) =>
+                new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - RoundedDistance(x, y, size, radius))));
+        }
+
+        /// <summary>Só o contorno do retângulo de cantos redondos.</summary>
+        public static Sprite RoundedFrame(int radius, int line)
+        {
+            if (Shared.TryGetValue((radius, line), out Sprite made) && made != null) return made;
+            int size = radius * 2 + 4;
+            return Shared[(radius, line)] = Sliced(size, Vector4.one * (radius + 1), (x, y) =>
+            {
+                float d = RoundedDistance(x, y, size, radius);
+                return new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - d) * Mathf.Clamp01(d + line + 0.5f));
+            });
+        }
+
+        /// <summary>Disco cheio de borda nítida; com <paramref name="hole"/> vira um anel.</summary>
+        public static Sprite Disc(int size, float hole = 0f)
+        {
+            int key = Mathf.RoundToInt(hole * 100f);
+            if (Shared.TryGetValue((-size, key), out Sprite made) && made != null) return made;
+            return Shared[(-size, key)] = Make(size, size, (x, y) =>
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(0.5f, 0.5f)) * size;
+                return new Color(1f, 1f, 1f, Mathf.Clamp01(size * 0.5f - d) * (hole > 0f ? Mathf.Clamp01(d - size * 0.5f * hole + 0.5f) : 1f));
+            });
+        }
+
+        /// <summary>Faixa horizontal que some nas duas pontas, para avisos no meio da tela.</summary>
+        public static Sprite Band() => Make(256, 4, (x, y) => new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Min(x, 1f - x) * 3.2f)));
+
         /// <summary>Faixa inclinada usada como fundo dos botões.</summary>
         public static Sprite Slanted(int width, int height, int slant) =>
             Make(width, height, (x, y) =>
@@ -83,7 +134,8 @@ namespace AuraSurvivors.UI
                 float left = slant * (1f - y);
                 float right = width - slant * y;
                 float alpha = Mathf.Clamp01(px - left + 0.5f) * Mathf.Clamp01(right - px + 0.5f);
-                return new Color(1f, 1f, 1f, alpha);
+                float tone = Mathf.Lerp(0.80f, 1f, y); // mais claro em cima dá volume
+                return new Color(tone, tone, tone, alpha);
             });
     }
 }

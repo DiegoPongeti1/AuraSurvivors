@@ -29,6 +29,9 @@ namespace AuraSurvivors.Game
             public bool showFps;
             public float turn = 1f;   // sensibilidade ao virar
             public float shake = 1f;  // tremor da câmera
+            public bool glow = true;  // brilho, cor e vinheta de cinema
+            public bool damageNumbers = true;
+            public bool endlessAura;  // transformado sem gastar a barra (para testar as formas)
         }
 
         private static Data _data;

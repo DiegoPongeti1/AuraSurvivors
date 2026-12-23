@@ -45,6 +45,7 @@ namespace AuraSurvivors.EditorTools
                 AssetDatabase.CreateAsset(pipeline, PipelinePath);
             }
 
+            EnablePostProcessing();
             var serialized = new SerializedObject(pipeline);
             serialized.FindProperty("m_SoftShadowsSupported").boolValue = true;
             serialized.FindProperty("m_ShadowDistance").floatValue = 75f;
@@ -59,6 +60,18 @@ namespace AuraSurvivors.EditorTools
                 QualitySettings.renderPipeline = pipeline;
             }
             QualitySettings.SetQualityLevel(current, false);
+        }
+
+        /// <summary>Sem estes dados no renderizador, o URP ignora bloom, cores e vinheta sem avisar.</summary>
+        [MenuItem("Aura Survivors/Ligar o pós-processamento")]
+        public static void EnablePostProcessing()
+        {
+            var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
+            if (renderer == null || renderer.postProcessData != null) return;
+            renderer.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
+                "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+            EditorUtility.SetDirty(renderer);
+            AssetDatabase.SaveAssets();
         }
 
         private static void ConfigurePlayer()

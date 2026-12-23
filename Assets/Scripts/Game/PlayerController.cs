@@ -36,6 +36,9 @@ namespace AuraSurvivors.Game
         /// <summary>Multiplicador de velocidade das melhorias.</summary>
         public float SpeedScale { get; set; } = 1f;
 
+        /// <summary>Quem dirige no lugar do teclado: x vira, y anda (usado pela simulação de equilíbrio).</summary>
+        public System.Func<Vector2> Autopilot { get; set; }
+
         /// <summary>Gesto de ataque quando está parado; não impede de andar.</summary>
         public void Flourish(string state, float seconds)
         {
@@ -137,6 +140,12 @@ namespace AuraSurvivors.Game
 
             float turn = _turn.ReadValue<float>();
             float drive = _drive.ReadValue<float>();
+            if (Autopilot != null)
+            {
+                Vector2 wanted = Autopilot();
+                turn = wanted.x;
+                drive = wanted.y;
+            }
             bool busy = Busy;
             if (busy)
             {

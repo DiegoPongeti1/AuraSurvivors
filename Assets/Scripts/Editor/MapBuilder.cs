@@ -1095,8 +1095,11 @@ namespace AuraSurvivors.EditorTools
         private static void BuildSession(Transform world) =>
             BuildSession(new Vector3(0f, Height(0f, 0f) + 0.2f, 0f), _materials["rocha_escura"]);
 
-        /// <summary>Câmera e partida; <paramref name="rock"/> é o material das lascas de pedra dos golpes.</summary>
-        internal static void BuildSession(Vector3 start, Material rock)
+        /// <summary>
+        /// Câmera e partida; <paramref name="rock"/> é o material das lascas de pedra dos golpes e
+        /// <paramref name="snow"/> troca os inimigos do vulcão pelos do gelo.
+        /// </summary>
+        internal static void BuildSession(Vector3 start, Material rock, bool snow = false)
         {
             var camera = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.Skybox;
@@ -1127,7 +1130,7 @@ namespace AuraSurvivors.EditorTools
             gem.SetColor("_EmissionColor", new Color(0.05f, 0.35f, 0.5f));
             var combat = new CombatAssets
             {
-                enemies = EnemyBuilder.Build(),
+                enemies = EnemyBuilder.Build(snow),
                 glow = ParticleMaterial("brilho", true, 1.1f),
                 bolt = ParticleMaterial("raio", true, 0.2f),
                 gem = gem,
